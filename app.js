@@ -215,19 +215,7 @@ function showHistory(data) {
     addRow(changes,[row.mx,row.name+' · '+row.barcode,row.before,row.after,(diff>0?'+':'')+diff]);
   }
   if (!changes.children.length) addRow(changes,[after?'Изменений нет':'Пока недостаточно данных']).cells[0].colSpan=5;
-  $('bars').replaceChildren(); $('dates').replaceChildren();
-  const max = Math.max(1,...data.trend.map(day=>day.occupied));
-  for (const {day,occupied} of data.trend) {
-    const bar = document.createElement('div');
-    bar.className = 'bar';
-    bar.style.height = 100*occupied/max+'%';
-    bar.title = day+' · '+occupied+' занятых МХ';
-    bar.setAttribute('aria-label',bar.title);
-    $('bars').append(bar);
-    const label = document.createElement('span');
-    label.textContent = day.slice(8)+'.'+day.slice(5,7);
-    $('dates').append(label);
-  }
+  drawDailyChart($('occupancy-chart'), data.trend.map(({day, occupied}) => ({day, quantity: occupied})), 'Занято, МХ');
   $('chart-note').textContent = data.trend.length ? 'Показано дней с полным обходом: '+data.trend.length : 'Пока нет полных обходов.';
   const tbody = $('runs-body');
   tbody.replaceChildren();
@@ -239,6 +227,73 @@ function showHistory(data) {
   if (!tbody.children.length) addRow(tbody,['Обходов пока нет']).cells[0].colSpan=6;
 }
 
+
+const shortDay = day => day.slice(8) + '.' + day.slice(5, 7);
+
+function drawDailyChart(container, series, unit) {
+  container.replaceChildren();
+  const points = series.map(({quantity}, index) => ({ index, quantity }))
+    .filter(({quantity}) => quantity !== undefined);
+  if (!points.length) return;
+
+  const width = Math.max(340, series.length * 22 + 80);
+  const height = 260;
+  const left = 54, right = width - 18, top = 32, bottom = 209;
+  const slot = (right - left) / series.length;
+  const x = index => left + slot * (index + 0.5);
+  const rawStep = Math.max(1, ...points.map(point => point.quantity)) / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, rawStep)));
+  const step = ([1, 2, 5, 10].find(factor => factor * magnitude >= rawStep) || 10) * magnitude;
+  const max = step * 4;
+  const y = value => bottom - value * (bottom - top) / max;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+  svg.style.minWidth = width + 'px';
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', unit + ' по дням. Пунктиром показан линейный тренд.');
+  const node = (tag, attributes, label, parent = svg) => {
+    const element = document.createElementNS(svg.namespaceURI, tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    if (label !== undefined) element.textContent = label;
+    parent.append(element);
+    return element;
+  };
+
+  node('text', {x: 2, y: 16}, unit);
+  for (let tick = 0; tick <= 4; tick++) {
+    const value = tick * step;
+    node('line', {x1: left, x2: right, y1: y(value), y2: y(value), class: 'chart-grid'});
+    node('text', {x: left - 8, y: y(value) + 4, 'text-anchor': 'end'}, number.format(value));
+  }
+  node('path', {d: 'M ' + left + ' ' + top + ' V ' + bottom + ' H ' + right, class: 'chart-axis'});
+  const barWidth = Math.min(42, slot * 0.64);
+  points.forEach(({index, quantity}) => {
+    const barHeight = Math.max(2, bottom - y(quantity));
+    const bar = node('rect', {x: x(index) - barWidth / 2, y: bottom - barHeight, width: barWidth, height: barHeight, rx: 2, class: 'chart-bar'});
+    node('title', {}, shortDay(series[index].day) + ' · ' + number.format(quantity), bar);
+  });
+  const labelStep = Math.max(1, Math.ceil(37 / slot));
+  series.forEach(({day}, index) => {
+    if (index === series.length - 1 || (index % labelStep === 0 && series.length - 1 - index >= labelStep)) {
+      node('text', {x: x(index), y: bottom + 19, 'text-anchor': 'middle'}, shortDay(day));
+    }
+  });
+  node('text', {x: right, y: height - 7, 'text-anchor': 'end'}, 'Дата, МСК');
+
+  if (points.length > 1) {
+    const meanX = points.reduce((sum, point) => sum + point.index, 0) / points.length;
+    const meanY = points.reduce((sum, point) => sum + point.quantity, 0) / points.length;
+    const variance = points.reduce((sum, point) => sum + (point.index - meanX) ** 2, 0);
+    const slope = points.reduce((sum, point) => sum + (point.index - meanX) * (point.quantity - meanY), 0) / variance;
+    const first = points[0].index;
+    const last = points.at(-1).index;
+    const trendY = index => y(Math.min(max, Math.max(0, meanY + slope * (index - meanX))));
+    node('line', {x1: x(first), y1: trendY(first), x2: x(last), y2: trendY(last), class: 'chart-trend'});
+    node('line', {x1: left, y1: height - 10, x2: left + 22, y2: height - 10, class: 'chart-trend'});
+    node('text', {x: left + 28, y: height - 7}, 'Линейный тренд');
+  }
+  container.append(svg);
+}
 
 let shipmentRows = null;
 const moscowDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' });
@@ -263,26 +318,15 @@ function renderShipments() {
   });
   const known = series.filter(row => row.quantity !== undefined);
   const total = known.reduce((sum, row) => sum + row.quantity, 0);
-  const maximum = Math.max(1, ...known.map(row => row.quantity));
   $('shipment-summary').textContent = known.length
     ? 'Всего ' + number.format(total) + ' шт. · Среднее ' + shipmentAverage.format(total / known.length) + ' шт./день · Данных за ' + known.length + ' из ' + days + ' дн.'
     : 'За период данных нет';
-  series.forEach(({ day, quantity }, index) => {
-    const date = day.slice(8) + '.' + day.slice(5, 7);
-    const value = quantity === undefined ? 'Нет данных' : number.format(quantity);
-    addRow(body, [date, value]);
-    const column = document.createElement('div');
-    column.title = date + ' · ' + value;
-    const track = document.createElement('div');
-    const bar = document.createElement('span');
-    if (quantity !== undefined) bar.style.height = 'max(2px, ' + (quantity / maximum * 100) + '%)';
-    track.append(bar);
-    const label = document.createElement('small');
-    if (days === 7 || index % 5 === 0 || index === days - 1) label.textContent = date;
-    column.append(track, label);
-    chart.append(column);
-  });
+  for (const {day, quantity} of series) {
+    addRow(body, [shortDay(day), quantity === undefined ? 'Нет данных' : number.format(quantity)]);
+  }
+  drawDailyChart(chart, series, 'Подготовлено, шт.');
 }
+
 $('shipment-period').addEventListener('change', renderShipments);
 
 async function refresh(reportError=true) {
@@ -303,7 +347,7 @@ async function refresh(reportError=true) {
         : 'Справочник недоступен. Проверьте запуск sellers.sql.';
       if (history.status === 'fulfilled') showHistory(history.value);
       else {
-        for (const id of ['changes-body','runs-body','bars','dates']) $(id).replaceChildren();
+        for (const id of ['changes-body','runs-body','occupancy-chart']) $(id).replaceChildren();
         const message = 'История недоступна. Проверьте установку analytics.sql.';
         $('comparison').textContent = message;
         $('chart-note').textContent = message;
