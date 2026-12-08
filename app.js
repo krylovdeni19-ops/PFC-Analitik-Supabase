@@ -65,30 +65,58 @@ function cellButton(mx, label) {
   return button;
 }
 function renderMap() {
-  const grid=$('map-grid');
-  const search=$('cell-search').value.trim();
-  const mode=$('map-zone').value;
+  const grid = $('map-grid');
+  const search = $('cell-search').value.trim();
+  const mode = $('map-zone').value;
   grid.replaceChildren();
-  grid.className=mode==='pallet'?'pallets':'grid';
+  grid.className = mode === 'pallet' ? 'pallets' : 'grid';
   const racks = new Map();
-  for (const {mx} of warehouseCells) {
-    if (!mx.includes(search) || pallet(mx) !== (mode === 'pallet')) continue;
-    if (mode === 'pallet') {grid.append(cellButton(mx,mx)); continue;}
-    const [rack,shelf,cell] = mx.split('.');
-    if (!racks.has(rack)) {
-      const group = document.createElement('div');
-      group.className = 'rack';
-      const heading = document.createElement('h3');
-      heading.textContent = 'Стеллаж ' + rack;
-      const cells = document.createElement('div');
-      cells.className = 'cells';
-      group.append(heading,cells);
-      grid.append(group);
-      racks.set(rack,cells);
+
+  for (const cell of warehouseCells) {
+    const {mx} = cell;
+    if (pallet(mx) !== (mode === 'pallet')) continue;
+    if (mode === 'pallet') {
+      if (mx.includes(search)) grid.append(cellButton(mx, mx));
+      continue;
     }
-    racks.get(rack).append(cellButton(mx,shelf+'.'+cell));
+    const [rack, shelf] = mx.split('.');
+    if (!racks.has(rack)) racks.set(rack, new Map());
+    const shelves = racks.get(rack);
+    if (!shelves.has(shelf)) shelves.set(shelf, []);
+    shelves.get(shelf).push(cell);
   }
-  if(!grid.children.length) grid.textContent='МХ не найдены';
+
+  for (const [rack, shelves] of racks) {
+    const group = document.createElement('div');
+    group.className = 'rack';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Стеллаж ' + rack;
+    group.append(heading);
+    for (const [shelf, cells] of shelves) {
+      const confirmed = ['01','02','03'].every(slot => cells.some(({mx, items}) =>
+        mx === rack + '.' + shelf + '.' + slot && Array.isArray(items)));
+      const busy = cells.filter(({mx}) => occupied.has(mx));
+      const expanded = !search && confirmed && cells.length === 3 &&
+        busy.length > 0 && busy.length < 3;
+      const shown = expanded ? busy : cells.filter(({mx}) => mx.includes(search));
+      if (!shown.length) continue;
+      const row = document.createElement('div');
+      row.className = 'cells rack-shelf';
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', 'Полка ' + shelf + (expanded ? ', занято МХ: ' + busy.length + ' из 3' : ''));
+      if (expanded) row.dataset.expanded = String(busy.length);
+      for (const {mx} of shown) {
+        const slot = mx.split('.')[2];
+        const button = cellButton(mx, shelf + '.' + slot);
+        if (!expanded && /^[0]?[1-3]$/.test(slot)) button.style.gridColumnStart = String(Number(slot));
+        row.append(button);
+      }
+      group.append(row);
+    }
+    if (group.children.length > 1) grid.append(group);
+  }
+
+  if (!grid.children.length) grid.textContent = 'МХ не найдены';
 }
 $('search').oninput=renderStock;
 $('zone').onchange=renderStock;
@@ -650,4 +678,5 @@ $('history-export').onclick = async () => {
   }
 };
 if (stored) connect(stored).catch(error=>signOut(error.message));
+
 
