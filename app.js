@@ -1,6 +1,7 @@
 
 const $ = id => document.getElementById(id);
 let products = [];
+let sellers = {};
 let warehouseCells = [];
 let occupied = new Set();
 const pallet = mx => mx.startsWith('01.01.');
@@ -23,8 +24,10 @@ let visible=[];
 function renderStock() {
   const term=$('search').value.trim().toLowerCase();
   const zone=$('zone').value;
+  const seller = $('seller').value;
   visible=products.filter(row => (!zone || pallet(row[0]) === (zone==='pallet')) &&
-    row.slice(0,4).some(value => String(value).toLowerCase().includes(term)));
+    (!seller || (sellers[row[3]]?.[0] ?? '?') === seller) &&
+    [...row.slice(0,4),sellers[row[3]]?.[1] ?? ''].some(value => String(value).toLowerCase().includes(term)));
   const body=$('stock-body');
   body.replaceChildren();
   for (const values of visible) {
@@ -42,6 +45,10 @@ function renderStock() {
     link.onclick=()=>showCell(values[0]);
     row.cells[0].replaceChildren(link);
     row.cells[1].className='product';
+    const store = document.createElement('small');
+    store.className = 'subcode';
+    store.textContent = sellers[article]?.[1] ?? 'Магазин не определён';
+    row.cells[1].append(store);
     row.cells[3].className='amount';
   }
   $('row-count').textContent=visible.length ? 'Строк в отчёте: '+visible.length : 'Совпадений нет';
@@ -85,10 +92,16 @@ function renderMap() {
 }
 $('search').oninput=renderStock;
 $('zone').onchange=renderStock;
+$('seller').onchange=renderStock;
 $('cell-search').oninput=renderMap;
 $('map-zone').onchange=renderMap;
 $('export').onclick=()=>{
-  const data=[['МХ','Товар','БК','НМ','Штук'],...visible].map(row=>row.map((v,i)=>{const value=String(v);return '"'+(i===1 && /^[=+@\-]/.test(value)?"'"+value:value).replaceAll('"','""')+'"';}).join(';')).join('\n');
+  const rows = visible.map(row => [...row,sellers[row[3]]?.[1] ?? '']);
+  const data = [['МХ','Товар','БК','НМ','Штук','Магазин WB'],...rows].map(row => row.map(v => {
+    const value = String(v);
+    const safe = typeof v === 'string' && /^[\s]*[=+@-]/.test(value) ? "'" + value : value;
+    return '"' + safe.replaceAll('"','""') + '"';
+  }).join(';')).join('\n');
   const url=URL.createObjectURL(new Blob(['\ufeff',data],{type:'text/csv;charset=utf-8'}));
   const link=document.createElement('a');
   link.href=url;
@@ -140,6 +153,24 @@ async function request(path,body,session=token) {
 const rpc = (name,session) => request('/rest/v1/rpc/'+name,{},session);
 function note(text) { $('notice').textContent = text; }
 
+function renderSellers() {
+  const filter = $('seller');
+  const current = filter.value;
+  const shops = new Map();
+  let unlinked = 0;
+  for (const row of products) {
+    const entry = sellers[row[3]];
+    if (entry) shops.set(...entry);
+    else unlinked++;
+  }
+  filter.replaceChildren(new Option('Все магазины',''),
+    ...[...shops].sort((a,b)=>a[1].localeCompare(b[1],'ru'))
+      .map(([id,name])=>new Option(name,id)));
+  if (unlinked) filter.add(new Option('Магазин не определён','?'));
+  if (shops.has(current) || (current==='?' && unlinked)) filter.value=current;
+  return unlinked;
+}
+
 function showStock(data) {
   if (!Array.isArray(data.cells) || !data.cells.length) throw Error('Полного среза склада пока нет.');
   latestRun = data.status;
@@ -158,6 +189,7 @@ function showStock(data) {
   $('meter').style.width = share+'%';
   $('util-label').textContent = number.format(occupied.size)+' занято из '+number.format(size)+' МХ';
   $('stamp').textContent = 'Срез '+dateTime(data.ended)+' МСК';
+  renderSellers();
   renderStock();
   renderMap();
 }
@@ -200,11 +232,15 @@ async function refresh(reportError=true) {
   if (refreshing) return refreshing;
   const session = token;
   $('refresh').disabled = true;
-  refreshing = Promise.allSettled([rpc('read_pfc_stock',session),rpc('pfc_analitik_history',session)])
-    .then(([stock,history])=>{
+  refreshing = Promise.allSettled([rpc('read_pfc_stock',session),rpc('pfc_analitik_history',session),rpc('pfc_sellers',session)])
+    .then(([stock,history,directory])=>{
       if (token !== session) return;
       if (stock.status === 'rejected') throw stock.reason;
+      if (directory.status === 'fulfilled') sellers = directory.value;
       showStock(stock.value);
+      $('seller-status').textContent = directory.status === 'fulfilled'
+        ? 'Строк без привязки к магазину: '+number.format(products.filter(row => !sellers[row[3]]).length)
+        : 'Справочник недоступен. Проверьте запуск sellers.sql.';
       if (history.status === 'fulfilled') showHistory(history.value);
       else {
         for (const id of ['changes-body','runs-body','bars','dates']) $(id).replaceChildren();
@@ -277,7 +313,7 @@ async function connect(accessToken) {
   }
 }
 function signOut(message='') {
-  token=undefined; latestRun=undefined; lastJob=undefined;
+  token=undefined; latestRun=undefined; lastJob=undefined; sellers={};
   sessionStorage.removeItem(storageKey);
   clearInterval(progressTimer);
   clearInterval(stockTimer);
