@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=store-layout-2">
 
 </head>
 <body><div class="layout">
@@ -22,7 +22,7 @@
 <div class="filters"><label>Поиск по МХ, БК, НМ или товару<input id="search" type="search" placeholder="Например, 04.01.01"></label><label>Зона<select id="zone"><option value="">Весь склад</option><option value="pallet">Паллеты</option><option value="rack">Стеллажи</option></select></label><label>Магазин WB<select id="seller"><option value="">Все магазины</option></select></label></div>
 <div class="table"><table><thead><tr><th>МХ</th><th>Товар</th><th class="stock-code">БК и НМ</th><th class="amount">Штук</th></tr></thead><tbody id="stock-body"></tbody></table></div><p class="muted table-note" id="row-count"></p><p class="muted table-note" id="seller-status" role="status"></p></div>
 <div class="stack">
-<section class="panel" aria-label="Статистика магазина">
+<section class="panel store-history" aria-label="Статистика магазина">
 <h2>Статистика магазина</h2>
 <div class="filters">
 <label>Магазин WB<select id="history-shop"><option value="">Выбери магазин</option></select></label>
