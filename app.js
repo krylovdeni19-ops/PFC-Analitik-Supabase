@@ -254,14 +254,16 @@ function paintDailyChart(container, series, unit, availableWidth) {
   container.replaceChildren();
   const points = series.map(({quantity}, index) => ({ index, quantity }))
     .filter(({quantity}) => quantity !== undefined);
-  if (!points.length || !availableWidth) return;
+  const previous = series.map(({previousQuantity}, index) => ({ index, quantity: previousQuantity }))
+    .filter(({quantity}) => quantity !== undefined);
+  if ((!points.length && !previous.length) || !availableWidth) return;
 
   const width = Math.floor(availableWidth);
   const height = width < 550 ? 270 : 360;
   const left = 52, right = width - 12, top = 32, bottom = height - 58;
   const slot = (right - left) / series.length;
   const x = index => left + slot * (index + 0.5);
-  const rawStep = Math.max(1, ...points.map(point => point.quantity)) / 4;
+  const rawStep = Math.max(1, ...[...points, ...previous].map(point => point.quantity)) / 4;
   const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, rawStep)));
   const step = ([1, 2, 5, 10].find(factor => factor * magnitude >= rawStep) || 10) * magnitude;
   const max = step * 4;
@@ -286,10 +288,15 @@ function paintDailyChart(container, series, unit, availableWidth) {
   }
   node('path', {d: 'M ' + left + ' ' + top + ' V ' + bottom + ' H ' + right, class: 'chart-axis'});
   const barWidth = Math.min(88, slot * 0.66);
+  previous.forEach(({index, quantity}) => {
+    const barHeight = Math.max(2, bottom - y(quantity));
+    node('rect', {x: x(index) - barWidth / 2, y: bottom - barHeight, width: barWidth, height: barHeight, rx: 2, class: 'chart-bar-previous'});
+  });
+  const currentWidth = previous.length ? barWidth * 0.60 : barWidth;
   points.forEach(({index, quantity}) => {
     const barHeight = Math.max(2, bottom - y(quantity));
-    node('rect', {x: x(index) - barWidth / 2, y: bottom - barHeight, width: barWidth, height: barHeight, rx: 2, class: 'chart-bar'});
-    if (series.length <= 7 && slot >= 37) {
+    node('rect', {x: x(index) - currentWidth / 2, y: bottom - barHeight, width: currentWidth, height: barHeight, rx: 2, class: 'chart-bar'});
+    if (!previous.length && series.length <= 7 && slot >= 37) {
       node('text', {x: x(index), y: bottom - barHeight - 8, 'text-anchor': 'middle', class: 'chart-value'}, number.format(quantity));
     }
   });
@@ -316,11 +323,14 @@ function paintDailyChart(container, series, unit, availableWidth) {
   const tooltip = document.createElement('div');
   tooltip.className = 'chart-tooltip';
   tooltip.hidden = true;
-  series.forEach(({day, quantity}, index) => {
-    const description = shortDay(day) + ' · ' + (quantity === undefined ? 'Нет данных' : number.format(quantity) + ' ' + unit.split(', ')[1]);
+  series.forEach(({day, quantity, previousDay, previousQuantity}, index) => {
+    const describe = (date, value) => shortDay(date) + ' · ' + (value === undefined ? 'Нет данных' : number.format(value) + ' ' + unit.split(', ')[1]);
+    const currentText = describe(day, quantity);
+    const previousText = previousDay ? describe(previousDay, previousQuantity) : '';
+    const description = previousDay ? 'Выбранный: ' + currentText + '. Предыдущий: ' + previousText : currentText;
     const hit = node('rect', {x: left + slot * index, y: top, width: slot, height: bottom - top, class: 'chart-hit', tabindex: 0, 'aria-label': description});
     const show = () => {
-      tooltip.textContent = description;
+      tooltip.textContent = previousDay ? 'Выбранный: ' + currentText + '\nПредыдущий: ' + previousText : currentText;
       tooltip.hidden = false;
       const half = tooltip.offsetWidth / 2 + 4;
       tooltip.style.left = Math.max(half, Math.min(width - half, x(index))) + 'px';
@@ -345,6 +355,7 @@ function renderShipments() {
   const body = $('shipment-body');
   clearDailyChart(chart);
   body.replaceChildren();
+  $('shipment-legend').hidden = !shipmentRows?.length;
   $('shipment-details').hidden = !shipmentRows?.length;
   if (!shipmentRows?.length) {
     $('shipment-summary').textContent = shipmentRows ? 'За период данных нет' : 'История отгрузок недоступна';
@@ -355,15 +366,20 @@ function renderShipments() {
   const quantities = new Map(shipmentRows.map(row => [row.day, row.quantity]));
   const series = Array.from({ length: days }, (_, index) => {
     const day = new Date(end - (days - index - 1) * 86400000).toISOString().slice(0, 10);
-    return { day, quantity: quantities.get(day) };
+    const previousDay = new Date(end - (days * 2 - index - 1) * 86400000).toISOString().slice(0, 10);
+    return { day, quantity: quantities.get(day), previousDay, previousQuantity: quantities.get(previousDay) };
   });
   const known = series.filter(row => row.quantity !== undefined);
   const total = known.reduce((sum, row) => sum + row.quantity, 0);
   $('shipment-summary').textContent = known.length
     ? 'Всего ' + number.format(total) + ' шт. · Среднее ' + shipmentAverage.format(total / known.length) + ' шт./день · Данных за ' + known.length + ' из ' + days + ' дн.'
     : 'За период данных нет';
-  for (const {day, quantity} of series) {
-    addRow(body, [shortDay(day), quantity === undefined ? 'Нет данных' : number.format(quantity)]);
+  const range = (first, last) => shortDay(first) + '–' + shortDay(last);
+  $('shipment-current-range').textContent = range(series[0].day, series.at(-1).day);
+  $('shipment-previous-range').textContent = range(series[0].previousDay, series.at(-1).previousDay);
+  const formatQuantity = value => value === undefined ? 'Нет данных' : number.format(value);
+  for (const {day, quantity, previousDay, previousQuantity} of series) {
+    addRow(body, [shortDay(day), formatQuantity(quantity), shortDay(previousDay), formatQuantity(previousQuantity)]);
   }
   drawDailyChart(chart, series, 'Подготовлено, шт.');
 }

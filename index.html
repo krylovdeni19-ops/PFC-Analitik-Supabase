@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=charts-wide-3">
+<link rel="stylesheet" href="./style.css?v=shipments-compare-4">
 
 </head>
 <body><div class="layout">
@@ -42,12 +42,13 @@
 <div class="table"><table><thead><tr><th>МХ</th><th>Товар</th><th>Было</th><th>Стало</th><th>Разница</th></tr></thead><tbody id="changes-body"></tbody></table></div></div></section>
 <section id="dashboard" data-page hidden aria-label="Дашборд"><div class="panel"><div class="section-title"><h2>Занято МХ по дням</h2><span class="muted">Последние 7 дней с полным обходом</span></div><div class="daily-chart" id="occupancy-chart"></div><p id="chart-note" class="chart-note muted"></p></div><div class="panel"><div class="section-title"><h2>Подготовлено к отгрузке</h2><label>Период <select id="shipment-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
 <p id="shipment-summary" class="shipment-summary" aria-live="polite"></p>
+<div id="shipment-legend" class="shipment-legend" hidden><span>Выбранный период <strong id="shipment-current-range"></strong></span><span>Предыдущий период <strong id="shipment-previous-range"></strong></span></div>
 <div id="shipment-chart" class="daily-chart"></div>
-<details id="shipment-details" hidden><summary>Данные по дням</summary><table><thead><tr><th>Дата, МСК</th><th>Штук</th></tr></thead><tbody id="shipment-body"></tbody></table></details></div></section>
+<details id="shipment-details" hidden><summary>Данные по дням</summary><table><thead><tr><th>Дата, МСК</th><th>Штук</th><th>Пред. дата</th><th>Штук</th></tr></thead><tbody id="shipment-body"></tbody></table></details></div></section>
 <section id="runs" data-page hidden aria-label="Обходы"><div class="panel"><div class="section-title"><h2>Журнал обходов</h2><span class="muted"></span></div>
 <div class="table"><table><thead><tr><th>Дата и время МСК</th><th>Запуск</th><th>Статус</th><th>Проверено МХ</th><th>Ошибки</th><th>Длительность</th></tr></thead><tbody id="runs-body"></tbody></table></div></div></section>
 </div></main></div>
 <dialog id="detail"><div class="section-title"><h2 id="detail-title"></h2><form method="dialog"><button class="button">Закрыть</button></form></div><div class="table"><table><thead><tr><th>Товар</th><th>БК</th><th>НМ</th><th>Штук</th></tr></thead><tbody id="detail-body"></tbody></table></div></dialog>
-<script src="./config.js"></script><script src="./app.js?v=charts-wide-3"></script>
+<script src="./config.js"></script><script src="./app.js?v=shipments-compare-4"></script>
 </body></html>
 

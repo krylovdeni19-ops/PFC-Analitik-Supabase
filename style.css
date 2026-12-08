@@ -70,3 +70,10 @@ main:has(#dashboard:not([hidden])){max-width:none}
 .chart-tooltip{position:absolute;top:3px;transform:translateX(-50%);pointer-events:none;background:#173c35;color:white;border-radius:6px;padding:6px 10px;font-size:.81rem;white-space:nowrap;box-shadow:0 2px 6px #173c3526}
 .shipment-summary{background:#edf5f2;color:#23483f;border-radius:6px;padding:10px 12px;font-variant-numeric:tabular-nums}
 #shipment-details summary{cursor:pointer;padding-block:9px}
+
+.chart-bar-previous{fill:#789ed4}
+.chart-tooltip{white-space:pre-line}
+.shipment-legend:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 20px;font-size:.85rem}
+.shipment-legend span{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap}
+.shipment-legend span::before{content:'';width:11px;height:11px;border-radius:2px;background:#20816d}
+.shipment-legend span+span::before{background:#789ed4}
