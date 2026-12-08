@@ -230,15 +230,35 @@ function showHistory(data) {
 
 const shortDay = day => day.slice(8) + '.' + day.slice(5, 7);
 
+const chartData = new WeakMap();
+const chartResize = new ResizeObserver(entries => {
+  for (const {target, contentRect} of entries) {
+    const data = chartData.get(target);
+    if (data && contentRect.width > 0) paintDailyChart(target, data.series, data.unit, contentRect.width);
+  }
+});
+
 function drawDailyChart(container, series, unit) {
+  chartData.set(container, {series, unit});
+  chartResize.observe(container);
+  paintDailyChart(container, series, unit, container.clientWidth);
+}
+
+function clearDailyChart(container) {
+  chartResize.unobserve(container);
+  chartData.delete(container);
+  container.replaceChildren();
+}
+
+function paintDailyChart(container, series, unit, availableWidth) {
   container.replaceChildren();
   const points = series.map(({quantity}, index) => ({ index, quantity }))
     .filter(({quantity}) => quantity !== undefined);
-  if (!points.length) return;
+  if (!points.length || !availableWidth) return;
 
-  const width = Math.max(340, series.length * 22 + 80);
-  const height = 260;
-  const left = 54, right = width - 18, top = 32, bottom = 209;
+  const width = Math.floor(availableWidth);
+  const height = width < 550 ? 270 : 360;
+  const left = 52, right = width - 12, top = 32, bottom = height - 58;
   const slot = (right - left) / series.length;
   const x = index => left + slot * (index + 0.5);
   const rawStep = Math.max(1, ...points.map(point => point.quantity)) / 4;
@@ -248,9 +268,8 @@ function drawDailyChart(container, series, unit) {
   const y = value => bottom - value * (bottom - top) / max;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-  svg.style.minWidth = width + 'px';
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', unit + ' по дням. Пунктиром показан линейный тренд.');
+  svg.setAttribute('role', 'group');
+  svg.setAttribute('aria-label', unit + ' по дням');
   const node = (tag, attributes, label, parent = svg) => {
     const element = document.createElementNS(svg.namespaceURI, tag);
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
@@ -266,11 +285,13 @@ function drawDailyChart(container, series, unit) {
     node('text', {x: left - 8, y: y(value) + 4, 'text-anchor': 'end'}, number.format(value));
   }
   node('path', {d: 'M ' + left + ' ' + top + ' V ' + bottom + ' H ' + right, class: 'chart-axis'});
-  const barWidth = Math.min(42, slot * 0.64);
+  const barWidth = Math.min(88, slot * 0.66);
   points.forEach(({index, quantity}) => {
     const barHeight = Math.max(2, bottom - y(quantity));
-    const bar = node('rect', {x: x(index) - barWidth / 2, y: bottom - barHeight, width: barWidth, height: barHeight, rx: 2, class: 'chart-bar'});
-    node('title', {}, shortDay(series[index].day) + ' · ' + number.format(quantity), bar);
+    node('rect', {x: x(index) - barWidth / 2, y: bottom - barHeight, width: barWidth, height: barHeight, rx: 2, class: 'chart-bar'});
+    if (series.length <= 7 && slot >= 37) {
+      node('text', {x: x(index), y: bottom - barHeight - 8, 'text-anchor': 'middle', class: 'chart-value'}, number.format(quantity));
+    }
   });
   const labelStep = Math.max(1, Math.ceil(37 / slot));
   series.forEach(({day}, index) => {
@@ -292,7 +313,27 @@ function drawDailyChart(container, series, unit) {
     node('line', {x1: left, y1: height - 10, x2: left + 22, y2: height - 10, class: 'chart-trend'});
     node('text', {x: left + 28, y: height - 7}, 'Линейный тренд');
   }
-  container.append(svg);
+  const tooltip = document.createElement('div');
+  tooltip.className = 'chart-tooltip';
+  tooltip.hidden = true;
+  series.forEach(({day, quantity}, index) => {
+    const description = shortDay(day) + ' · ' + (quantity === undefined ? 'Нет данных' : number.format(quantity) + ' ' + unit.split(', ')[1]);
+    const hit = node('rect', {x: left + slot * index, y: top, width: slot, height: bottom - top, class: 'chart-hit', tabindex: 0, 'aria-label': description});
+    const show = () => {
+      tooltip.textContent = description;
+      tooltip.hidden = false;
+      const half = tooltip.offsetWidth / 2 + 4;
+      tooltip.style.left = Math.max(half, Math.min(width - half, x(index))) + 'px';
+    };
+    const hide = () => { tooltip.hidden = true; };
+    hit.addEventListener('pointerenter', show);
+    hit.addEventListener('pointerleave', hide);
+    hit.addEventListener('focus', show);
+    hit.addEventListener('blur', hide);
+    hit.addEventListener('click', show);
+    hit.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });
+  });
+  container.append(svg, tooltip);
 }
 
 let shipmentRows = null;
@@ -302,7 +343,7 @@ const shipmentAverage = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 
 function renderShipments() {
   const chart = $('shipment-chart');
   const body = $('shipment-body');
-  chart.replaceChildren();
+  clearDailyChart(chart);
   body.replaceChildren();
   $('shipment-details').hidden = !shipmentRows?.length;
   if (!shipmentRows?.length) {
@@ -347,7 +388,8 @@ async function refresh(reportError=true) {
         : 'Справочник недоступен. Проверьте запуск sellers.sql.';
       if (history.status === 'fulfilled') showHistory(history.value);
       else {
-        for (const id of ['changes-body','runs-body','occupancy-chart']) $(id).replaceChildren();
+        for (const id of ['changes-body','runs-body']) $(id).replaceChildren();
+        clearDailyChart($('occupancy-chart'));
         const message = 'История недоступна. Проверьте установку analytics.sql.';
         $('comparison').textContent = message;
         $('chart-note').textContent = message;
@@ -419,6 +461,7 @@ async function connect(accessToken) {
 function signOut(message='') {
   shipmentRows = null;
   renderShipments();
+  clearDailyChart($('occupancy-chart'));
   token=undefined; latestRun=undefined; lastJob=undefined; sellers={};
   sessionStorage.removeItem(storageKey);
   clearInterval(progressTimer);

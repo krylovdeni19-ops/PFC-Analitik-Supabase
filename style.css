@@ -52,12 +52,21 @@ dialog{max-width:min(94vw,730px);border:1px solid #80938d;border-radius:9px;padd
 .store-history #history-message {overflow-wrap:anywhere}
 .store-history #history-message:empty {display:none}
 
-.daily-chart{overflow-x:auto;margin-block:12px}
-.daily-chart svg{display:block;width:100%;height:auto;max-height:420px;color:var(--ink,#182b2e)}
-.daily-chart text{font:12px system-ui,sans-serif;fill:currentColor}
+
+main:has(#dashboard:not([hidden])){max-width:none}
+#dashboard .panel{padding:clamp(14px,2vw,28px)}
+#dashboard .section-title h2{font-size:clamp(1.15rem,1.8vw,1.45rem)}
+.daily-chart{position:relative;width:100%;margin-block:14px 6px}
+.daily-chart svg{display:block;width:100%;height:auto;color:#536864;overflow:visible}
+.daily-chart text{font:12px system-ui,sans-serif;fill:currentColor;font-variant-numeric:tabular-nums}
+.daily-chart .chart-value{font-weight:700;fill:#173c35}
 .chart-grid,.chart-axis,.chart-trend{vector-effect:non-scaling-stroke}
-.chart-grid{stroke:var(--line)}
-.chart-axis{stroke:#657877;fill:none}
-.chart-bar{fill:var(--green)}
-.chart-trend{stroke:#ad5719;stroke-width:2;stroke-dasharray:6 4}
-#shipment-details summary{cursor:pointer}
+.chart-grid{stroke:#dbe7e3;stroke-dasharray:3 4}
+.chart-axis{stroke:#829892;fill:none}
+.chart-bar{fill:#20816d}
+.chart-trend{stroke:#a25122;stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
+.chart-hit{fill:transparent;cursor:crosshair;outline:none}
+.chart-hit:hover,.chart-hit:focus-visible{fill:#086451;fill-opacity:.09;stroke:#086451;stroke-opacity:.35}
+.chart-tooltip{position:absolute;top:3px;transform:translateX(-50%);pointer-events:none;background:#173c35;color:white;border-radius:6px;padding:6px 10px;font-size:.81rem;white-space:nowrap;box-shadow:0 2px 6px #173c3526}
+.shipment-summary{background:#edf5f2;color:#23483f;border-radius:6px;padding:10px 12px;font-variant-numeric:tabular-nums}
+#shipment-details summary{cursor:pointer;padding-block:9px}
