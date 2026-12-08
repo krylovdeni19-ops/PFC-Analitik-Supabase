@@ -77,3 +77,8 @@ main:has(#dashboard:not([hidden])){max-width:none}
 .shipment-legend span{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap}
 .shipment-legend span::before{content:'';width:11px;height:11px;border-radius:2px;background:#20816d}
 .shipment-legend span+span::before{background:#789ed4}
+
+.seller-check-form{display:grid;gap:8px;margin-top:12px}
+.seller-check-form input{width:100%;min-width:0}
+#seller-check-result dt{font-size:.82rem;color:#536864;margin-top:8px}
+#seller-check-result dd{margin:2px 0 0;overflow-wrap:anywhere}

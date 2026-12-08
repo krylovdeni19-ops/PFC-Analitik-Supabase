@@ -474,7 +474,60 @@ async function connect(accessToken) {
     },90000);
   }
 }
+let sellerCheck;
+$('seller-check-form').onsubmit = async event => {
+  event.preventDefault();
+  const session = token;
+  const check = Symbol();
+  sellerCheck = check;
+  const status = $('seller-check-status');
+  const output = $('seller-check-result');
+  const button = $('seller-check-submit');
+  output.hidden = true;
+  output.replaceChildren();
+  status.textContent = 'Проверяем карточку WB…';
+  button.disabled = true;
+  const active = () => token === session && sellerCheck === check;
+  try {
+    const nm = $('seller-check-article').value.trim();
+    const id = await request('/rest/v1/rpc/pfc_request_seller', {nm}, session);
+    const deadline = Date.now() + 100000;
+    while (active() && Date.now() < deadline) {
+      const job = await request('/rest/v1/rpc/pfc_read_seller', {job:id}, session);
+      if (!active()) return;
+      if (!job || job.state === 'failed') throw Error('WB не вернул реквизиты. Проверьте НМ и повторите.');
+      if (job.state === 'complete') {
+        for (const [label, value] of Object.entries({
+          'Магазин':job.result.name, 'ID продавца':job.result.id, 'Юр. наименование':job.result.legalName,
+          'ИНН':job.result.inn, 'ОГРН / ОГРНИП':job.result.ogrn, 'Email':job.result.email
+        })) {
+          const term = document.createElement('dt');
+          const detail = document.createElement('dd');
+          term.textContent = label;
+          detail.textContent = value || 'Не указано на WB';
+          output.append(term, detail);
+        }
+        output.hidden = false;
+        status.textContent = '';
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 3000));
+    }
+    if (active()) status.textContent = 'Проверка заняла больше времени. Нажмите кнопку повторно.';
+  } catch (error) {
+    if (active()) status.textContent = error.message;
+  } finally {
+    if (sellerCheck === check) button.disabled = false;
+  }
+};
+
 function signOut(message='') {
+  sellerCheck = null;
+  $('seller-check-form').reset();
+  $('seller-check-submit').disabled = false;
+  $('seller-check-status').textContent = '';
+  $('seller-check-result').replaceChildren();
+  $('seller-check-result').hidden = true;
   shipmentRows = null;
   renderShipments();
   clearDailyChart($('occupancy-chart'));
