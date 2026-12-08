@@ -239,14 +239,62 @@ function showHistory(data) {
   if (!tbody.children.length) addRow(tbody,['Обходов пока нет']).cells[0].colSpan=6;
 }
 
+
+let shipmentRows = null;
+const moscowDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' });
+const shipmentAverage = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+
+function renderShipments() {
+  const chart = $('shipment-chart');
+  const body = $('shipment-body');
+  chart.replaceChildren();
+  body.replaceChildren();
+  $('shipment-details').hidden = !shipmentRows?.length;
+  if (!shipmentRows?.length) {
+    $('shipment-summary').textContent = shipmentRows ? 'За период данных нет' : 'История отгрузок недоступна';
+    return;
+  }
+  const days = Number($('shipment-period').value);
+  const end = Date.parse(moscowDay.format(new Date()) + 'T00:00:00Z');
+  const quantities = new Map(shipmentRows.map(row => [row.day, row.quantity]));
+  const series = Array.from({ length: days }, (_, index) => {
+    const day = new Date(end - (days - index - 1) * 86400000).toISOString().slice(0, 10);
+    return { day, quantity: quantities.get(day) };
+  });
+  const known = series.filter(row => row.quantity !== undefined);
+  const total = known.reduce((sum, row) => sum + row.quantity, 0);
+  const maximum = Math.max(1, ...known.map(row => row.quantity));
+  $('shipment-summary').textContent = known.length
+    ? 'Всего ' + number.format(total) + ' шт. · Среднее ' + shipmentAverage.format(total / known.length) + ' шт./день · Данных за ' + known.length + ' из ' + days + ' дн.'
+    : 'За период данных нет';
+  series.forEach(({ day, quantity }, index) => {
+    const date = day.slice(8) + '.' + day.slice(5, 7);
+    const value = quantity === undefined ? 'Нет данных' : number.format(quantity);
+    addRow(body, [date, value]);
+    const column = document.createElement('div');
+    column.title = date + ' · ' + value;
+    const track = document.createElement('div');
+    const bar = document.createElement('span');
+    if (quantity !== undefined) bar.style.height = 'max(2px, ' + (quantity / maximum * 100) + '%)';
+    track.append(bar);
+    const label = document.createElement('small');
+    if (days === 7 || index % 5 === 0 || index === days - 1) label.textContent = date;
+    column.append(track, label);
+    chart.append(column);
+  });
+}
+$('shipment-period').addEventListener('change', renderShipments);
+
 async function refresh(reportError=true) {
   if (refreshing) return refreshing;
   const session = token;
   $('refresh').disabled = true;
-  refreshing = Promise.allSettled([rpc('read_pfc_stock',session),rpc('pfc_analitik_history',session),rpc('pfc_sellers',session)])
-    .then(([stock,history,directory])=>{
+  refreshing = Promise.allSettled([rpc('read_pfc_stock',session),rpc('pfc_analitik_history',session),rpc('pfc_sellers',session),rpc('pfc_shipment_history',session)])
+    .then(([stock,history,directory,shipments])=>{
       if (token !== session) return;
       if (stock.status === 'rejected') throw stock.reason;
+      shipmentRows = shipments.status === 'fulfilled' ? shipments.value : null;
+      renderShipments();
       if (directory.status === 'fulfilled') sellers = directory.value;
       renderHistoryShops();
       showStock(stock.value);
@@ -325,6 +373,8 @@ async function connect(accessToken) {
   }
 }
 function signOut(message='') {
+  shipmentRows = null;
+  renderShipments();
   token=undefined; latestRun=undefined; lastJob=undefined; sellers={};
   sessionStorage.removeItem(storageKey);
   clearInterval(progressTimer);
@@ -444,3 +494,4 @@ $('history-export').onclick = async () => {
   }
 };
 if (stored) connect(stored).catch(error=>signOut(error.message));
+
