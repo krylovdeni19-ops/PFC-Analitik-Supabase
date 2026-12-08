@@ -22,6 +22,15 @@
 <div class="filters"><label>Поиск по МХ, БК, НМ или товару<input id="search" type="search" placeholder="Например, 04.01.01"></label><label>Зона<select id="zone"><option value="">Весь склад</option><option value="pallet">Паллеты</option><option value="rack">Стеллажи</option></select></label><label>Магазин WB<select id="seller"><option value="">Все магазины</option></select></label></div>
 <div class="table"><table><thead><tr><th>МХ</th><th>Товар</th><th class="stock-code">БК и НМ</th><th class="amount">Штук</th></tr></thead><tbody id="stock-body"></tbody></table></div><p class="muted table-note" id="row-count"></p><p class="muted table-note" id="seller-status" role="status"></p></div>
 <div class="stack">
+<section class="panel" aria-label="Статистика магазина">
+<h2>Статистика магазина</h2>
+<div class="filters">
+<label>Магазин WB<select id="history-shop"><option value="">Выбери магазин</option></select></label>
+<label>Период<select id="history-days"><option value="1">1 сутки</option><option value="3">3 дня</option><option value="7" selected>7 дней</option></select></label>
+<button class="button" type="button" id="history-export" disabled>Скачать CSV</button>
+</div>
+<p class="muted" id="history-message" role="status"></p>
+</section>
 <section class="panel" aria-label="Загрузка склада"><h2>Загрузка склада</h2><strong class="util" id="util">—</strong><div class="meter" aria-hidden="true"><span id="meter"></span></div><p class="muted" id="util-label"></p><a href="#map">Открыть карту →</a></section>
 <section class="panel" aria-label="Расписание"><h2>Расписание обходов</h2><p id="schedule"></p><a href="#runs">Журнал обходов →</a></section>
 </div></div>
@@ -36,5 +45,5 @@
 <div class="table"><table><thead><tr><th>Дата и время МСК</th><th>Запуск</th><th>Статус</th><th>Проверено МХ</th><th>Ошибки</th><th>Длительность</th></tr></thead><tbody id="runs-body"></tbody></table></div></div></section>
 </div></main></div>
 <dialog id="detail"><div class="section-title"><h2 id="detail-title"></h2><form method="dialog"><button class="button">Закрыть</button></form></div><div class="table"><table><thead><tr><th>Товар</th><th>БК</th><th>НМ</th><th>Штук</th></tr></thead><tbody id="detail-body"></tbody></table></div></dialog>
-<script src="./config.js"></script><script src="./app.js?v=sellers1"></script>
+<script src="./config.js"></script><script src="./app.js?v=history1"></script>
 </body></html>

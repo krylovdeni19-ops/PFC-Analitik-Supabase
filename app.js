@@ -153,6 +153,17 @@ async function request(path,body,session=token) {
 const rpc = (name,session) => request('/rest/v1/rpc/'+name,{},session);
 function note(text) { $('notice').textContent = text; }
 
+function renderHistoryShops() {
+  const filter = $('history-shop');
+  const current = filter.value;
+  const shops = new Map(Object.values(sellers));
+  filter.replaceChildren(new Option('Выбери магазин',''),
+    ...[...shops].sort((a,b)=>a[1].localeCompare(b[1],'ru'))
+      .map(([id,name])=>new Option(name,id)));
+  if (shops.has(current)) filter.value = current;
+  $('history-export').disabled = !filter.value || historyBusy;
+}
+
 function renderSellers() {
   const filter = $('seller');
   const current = filter.value;
@@ -237,6 +248,7 @@ async function refresh(reportError=true) {
       if (token !== session) return;
       if (stock.status === 'rejected') throw stock.reason;
       if (directory.status === 'fulfilled') sellers = directory.value;
+      renderHistoryShops();
       showStock(stock.value);
       $('seller-status').textContent = directory.status === 'fulfilled'
         ? 'Строк без привязки к магазину: '+number.format(products.filter(row => !sellers[row[3]]).length)
@@ -354,4 +366,81 @@ $('logout').onclick = ()=>signOut();
 $('schedule').textContent = SCAN_SCHEDULE_MSK+' МСК';
 route();
 const stored = sessionStorage.getItem(storageKey);
+
+
+let historyBusy = false;
+function storeHistoryRows(report, period, store) {
+  if (!report.end) return {rows:[],compared:0};
+  const dayMs = 86400000;
+  const end = Date.parse(report.end);
+  const dates = Array.from({length:period+1},(_,i)=>
+    new Date(end-(period-i)*dayMs).toISOString().slice(0,10));
+  const measured = new Set(report.days);
+  const products = new Map();
+  for (const item of report.items) {
+    const key = JSON.stringify([item.barcode,item.article]);
+    const entry = products.get(key) || {item, daily:new Map()};
+    entry.item = item;
+    entry.daily.set(item.day,Number(item.quantity));
+    products.set(key,entry);
+  }
+  const intervals = dates.slice(1).map((day,i)=>measured.has(day)&&measured.has(dates[i]));
+  const compared = intervals.filter(Boolean).length;
+  const header = ['Магазин','БК','НМ','Товар','Было','Стало','Разница','Снижение, шт.','Прирост, шт.',
+    'Сопоставлено суток','Суток со снижением','Частота снижения, %','Среднее снижение, шт./сутки',...dates];
+  const rows = [...products.values()].map(({item,daily})=>{
+    const qty = dates.map(day=>measured.has(day) ? daily.get(day) ?? 0 : null);
+    let loss=0,gain=0,falls=0;
+    for(let i=0;i<intervals.length;i++) {
+      if(!intervals[i]) continue;
+      const diff = qty[i+1]-qty[i];
+      if(diff<0) {loss-=diff;falls++;}
+      else gain+=diff;
+    }
+    const start=qty[0],finish=qty.at(-1);
+    return [store,item.barcode,item.article,item.name,start,finish,
+      start===null || finish===null ? null : finish-start,compared?loss:null,compared?gain:null,
+      compared,compared?falls:null,compared?Math.round(1000*falls/compared)/10:null,
+      compared?Math.round(100*loss/compared)/100:null,...qty];
+  });
+  return {rows:[header,...rows],compared};
+}
+
+$('history-shop').onchange = () => {
+  $('history-export').disabled = historyBusy || !$('history-shop').value;
+  $('history-message').textContent = '';
+};
+$('history-export').onclick = async () => {
+  const session = token;
+  const shop = $('history-shop').value;
+  if (!session || !shop || historyBusy) return;
+  const name = $('history-shop').selectedOptions[0].textContent;
+  const period = Number($('history-days').value);
+  historyBusy = true;
+  $('history-export').disabled = true;
+  $('history-message').textContent = 'Готовим отчёт…';
+  try {
+    const report = await request('/rest/v1/rpc/pfc_store_history',{shop,days:period},session);
+    if (session !== token) return;
+    const {rows,compared} = storeHistoryRows(report,period,name);
+    if (rows.length<2) { $('history-message').textContent = 'За этот период позиций магазина нет.'; return; }
+    const csv = rows.map(row=>row.map(field=>{
+      const value = typeof field==='number' ? String(field).replace('.',',') : String(field ?? '');
+      const safe = typeof field==='string' && /^[\s]*[=+@-]/.test(value) ? "'"+value : value;
+      return '"'+safe.replaceAll('"','""')+'"';
+    }).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href=url;
+    link.download='pfc-magazin-'+shop+'-'+period+'d.csv';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    $('history-message').textContent = 'Позиций: '+(rows.length-1)+' · сопоставлено суток: '+compared+' из '+period;
+  } catch (error) {
+    if (token===session) $('history-message').textContent=error.message;
+  } finally {
+    historyBusy=false;
+    $('history-export').disabled=!$('history-shop').value;
+  }
+};
 if (stored) connect(stored).catch(error=>signOut(error.message));
