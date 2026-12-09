@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=received-putaway-1">
+<link rel="stylesheet" href="./style.css?v=wb-receipts-1">
 
 </head>
 <body><div class="layout">
@@ -61,7 +61,7 @@
 <div><dt data-help="units">Товаров на складе</dt><dd id="overview-units">—</dd><small>штук</small></div>
 <div><dt data-help="free">Свободные МХ</dt><dd id="overview-free">—</dd></div>
 <div><dt data-help="stores">Магазинов в остатках</dt><dd id="overview-stores">—</dd></div>
-<div><dt data-help="received">Принято и разложено сегодня</dt><dd id="received-today">—</dd><small id="received-note"></small></div>
+<div><dt data-help="received">Изменение остатка сегодня</dt><dd id="received-today">—</dd><small id="received-note"></small></div>
 </dl>
 <div class="overview-grid">
 <section class="panel overview-shipment" aria-label="Отгрузки"><div class="section-title"><h2 data-help="shipments">Подготовлено к отгрузке</h2><label>Период <select id="shipment-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
@@ -89,13 +89,13 @@
 </div>
 <section class="panel movement-panel" aria-label="Движение и загрузка склада">
 <div class="section-title"><h2 data-help="movement">Движение и загрузка склада</h2><label>Период <select id="movement-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
-<ul class="movement-legend"><li>Принято и разложено, шт.</li><li>Остаток, шт.</li><li>Занято, МХ</li></ul>
+<ul class="movement-legend"><li>Принято от продавцов, шт.</li><li>Остаток, шт.</li><li>Занято, МХ</li></ul>
 <p id="movement-status" class="muted" role="status"></p>
 <div id="movement-chart"></div>
 <div class="movement-readout" id="movement-readout" hidden>
-<strong id="movement-date"></strong><dl><div><dt>Принято и разложено</dt><dd id="movement-received"></dd></div><div><dt>Остаток</dt><dd id="movement-stock"></dd></div><div><dt>Занято</dt><dd id="movement-occupied"></dd></div></dl>
+<strong id="movement-date"></strong><dl><div><dt>Принято от продавцов</dt><dd id="movement-received"></dd></div><div><dt>Остаток</dt><dd id="movement-stock"></dd></div><div><dt>Занято</dt><dd id="movement-occupied"></dd></div></dl>
 <p class="muted" id="movement-estimate"></p><p class="muted" id="movement-scan-time"></p></div>
-<details id="movement-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Принято и разложено, шт.</th><th>Вчерашний остаток, шт.</th><th>Остаток, шт.</th><th>Занято, МХ</th><th>Вчерашний обход</th><th>Обход за дату</th><th>Охват МХ</th></tr></thead><tbody id="movement-body"></tbody></table></div></details>
+<details id="movement-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Принято от продавцов, шт.</th><th>Изменение остатка, шт.</th><th>Остаток, шт.</th><th>Занято, МХ</th><th>Вчерашний обход</th><th>Обход за дату</th><th>Охват МХ</th></tr></thead><tbody id="movement-body"></tbody></table></div></details>
 </section>
 <div class="overview-side store-rankings">
 <section class="panel overview-ranking"><div class="section-title"><h2 data-help="stockRank">Магазины по остаткам</h2><button class="button" type="button" id="stock-ranking-open" disabled>Все магазины</button></div><ol class="ranking-list" id="overview-ranking"></ol><p class="muted" id="overview-unlinked"></p></section>
@@ -113,7 +113,7 @@
 <div class="section-title"><h2 id="method-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
 <div id="method-body"></div>
 </dialog>
-<script src="./config.js"></script><script src="./app.js?v=received-putaway-1"></script>
+<script src="./config.js"></script><script src="./app.js?v=wb-receipts-1"></script>
 </body></html>
 
 

@@ -693,12 +693,12 @@ function selectMovementDay(row) {
   movementSelected = row.day;
   $('movement-readout').hidden = false;
   $('movement-date').textContent = shortDay(row.day) + ' · МСК';
-  $('movement-received').textContent = signedMovement(row.received);
+  $('movement-received').textContent = movementValue(row.received,'шт.');
   $('movement-stock').textContent = movementValue(row.stock,'шт.');
   $('movement-occupied').textContent = movementValue(row.occupied,'МХ');
-  $('movement-estimate').textContent = row.received == null
+  $('movement-estimate').textContent = row.stock_change == null
     ? 'Для разницы нужны полные срезы за выбранную дату и предыдущий календарный день.'
-    : number.format(row.stock) + ' − ' + number.format(row.previous_stock) + ' = ' + signedMovement(row.received) +
+    : number.format(row.stock) + ' − ' + number.format(row.previous_stock) + ' = ' + signedMovement(row.stock_change) +
       (changedCoverage(row) ? ' · ' + movementCoverage(row) : '');
   $('movement-scan-time').textContent = row.last_start
     ? 'Обходы: ' + dateTime(row.previous_start) + ' → ' + dateTime(row.last_start)
@@ -778,7 +778,7 @@ function paintMovement() {
     const hit = mark('rect',{x:left+slot*i,y:top,width:slot,height:bottom-top,
       class:'movement-hit',tabindex:0,role:'button','data-day':row.day,
       'aria-pressed':String(row.day===movementSelected),
-      'aria-label':shortDay(row.day)+'. Принято и разложено: '+signedMovement(row.received)+
+      'aria-label':shortDay(row.day)+'. Принято от продавцов: '+movementValue(row.received,'шт.')+
         '. Остаток: '+movementValue(row.stock,'шт.')+'. Занято: '+movementValue(row.occupied,'МХ')});
     hit.addEventListener('pointerenter',event => { if (event.pointerType === 'mouse') selectMovementDay(row); });
     hit.addEventListener('click',() => selectMovementDay(row));
@@ -817,9 +817,9 @@ async function refreshMovement() {
   if (session !== token || seq !== movementSequence) return;
   movementRows = rows;
   const todayRow = rows.find(row => row.day === todayMsk());
-  $('received-today').textContent = todayRow?.received == null ? '—' : signedMovement(todayRow.received);
+  $('received-today').textContent = todayRow?.stock_change == null ? '—' : signedMovement(todayRow.stock_change);
   $('received-note').textContent = movementCoverage(todayRow) ||
-    (todayRow?.received == null ? 'Нужны полные обходы за вчера и сегодня' : 'По последним полным обходам');
+    (todayRow?.stock_change == null ? 'Нужны полные обходы за вчера и сегодня' : 'По последним полным обходам');
   const last = rows.findLast(row => row.stock != null || row.received != null);
   const selected = rows.find(row => row.day === movementSelected && (row.stock != null || row.received != null)) || last;
   $('movement-details').hidden = !last;
@@ -827,7 +827,7 @@ async function refreshMovement() {
   status.textContent = last ? '' : 'За выбранный период нет полных обходов.';
   const tbody = $('movement-body');
   tbody.replaceChildren();
-  for (const row of rows) addRow(tbody,[shortDay(row.day),signedMovement(row.received),movementValue(row.previous_stock),movementValue(row.stock),
+  for (const row of rows) addRow(tbody,[shortDay(row.day),movementValue(row.received),signedMovement(row.stock_change),movementValue(row.stock),
     movementValue(row.occupied),dateTime(row.previous_start),dateTime(row.last_start),movementCoverage(row)||'—']);
   if (selected) selectMovementDay(selected);
   paintMovement();
@@ -1196,10 +1196,10 @@ if (stored) connect(stored).catch(error=>note(error.message));
 
 const dashboardMethods = {
   movement: [
-    ['Что показывает', 'Принято и разложено, общий остаток и занятые МХ по датам МСК. Штуки — по левой оси, адреса — по правой.'],
-    ['Формула', 'Общий остаток последнего полного обхода за дату минус общий остаток последнего полного обхода предыдущего календарного дня. Пример: 19 996 − 12 210 = 7 786 шт. Отрицательная разница означает снижение остатка.'],
-    ['Охват и пропуски', 'Расчёт использует оба полных среза. Если количество МХ изменилось, это отмечено рядом с результатом. Если срез за одну из двух дат отсутствует, разница не выводится. Дата берётся по времени начала обхода.'],
-    ['Как использовать', 'Нажми на дату, чтобы увидеть исходные значения и время срезов. В расчёт изменения попадает всё движение между обходами, включая отгрузки.']
+    ['Приёмка от продавцов', 'Столбцы показывают подтверждённое количество штук по транзакциям WB «Приемка Товара от Продавца» за закрытую дату МСК. Сборка, стикеровка, раскладка и подготовка к отгрузке сюда не входят.'],
+    ['Остаток и занятые МХ', 'Линии показывают общий остаток и занятые адреса по последнему полному обходу, начатому в эту дату. Левая шкала в штуках, правая — в МХ.'],
+    ['Изменение остатка', 'В деталях даты показан остаток по последнему полному обходу за дату минус остаток по последнему полному обходу предыдущего календарного дня. При изменении охвата МХ рядом появляется отметка.'],
+    ['Пропуски', 'Столбец остаётся пустым, пока транзакции дня не подтверждены. Явный ноль в деталях означает, что подтверждённая сводка не содержит приёмки этого ПФЦ.']
   ],
   shipments: [
     ['Что показывает', 'Количество штук по операциям WB «Подготовка к отгрузке» для этого ПФЦ. Данные записываются в журнал отгрузок Supabase по московской дате. Штатный сбор выполняется в начале вечернего обхода в 23:00 МСК. Возможна ручная корректировка итогов.'],
