@@ -154,7 +154,9 @@ const msk = new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short'
 const dateTime = value => value ? msk.format(new Date(value)) : '—';
 const statuses = {queued:'В очереди',running:'Идёт обход',complete:'Готово',partial:'Неполный обход',
   failed:'Ошибка обхода',interrupted:'Обход прерван'};
-const storageKey = 'pfc-analitik-new-access-token';
+const legacyStorageKey = 'pfc-analitik-new-access-token';
+const storageKey = 'pfc-analitik-session:' + SUPABASE_URL;
+const refreshes = new WeakMap();
 let token;
 let progressTimer;
 let stockTimer;
@@ -164,19 +166,96 @@ let requesting = false;
 let lastJob;
 let latestRun;
 
-async function request(path,body,session=token) {
+function readStoredSession() {
+  try {
+    const session = JSON.parse(localStorage.getItem(storageKey));
+    if (session?.id && session.access && session.refresh && Number.isFinite(session.expiresAt)) return session;
+  } catch {
+    // The active tab can still use its in-memory session if storage is unavailable.
+  }
+}
+
+function persistSession(session) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(session));
+  } catch {
+    note('Браузер ограничил сохранение входа. Сессия действует до закрытия страницы.');
+  }
+}
+
+function applyAuthResponse(session, data) {
+  const expiry = Number(data?.expires_at) * 1000 || Date.now() + Number(data?.expires_in) * 1000;
+  if (!data?.access_token || !data.refresh_token || !Number.isFinite(expiry)) {
+    throw Error('Supabase не вернул данные сессии.');
+  }
+  Object.assign(session, {access:data.access_token, refresh:data.refresh_token, expiresAt:expiry});
+}
+
+async function post(path, body, access) {
   const headers = {apikey:SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'};
-  if (session) headers.Authorization = 'Bearer ' + session;
-  const response = await fetch(SUPABASE_URL + path,{
-    method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(20000)
-  });
+  if (access) headers.Authorization = 'Bearer ' + access;
+  let response;
+  try {
+    response = await fetch(SUPABASE_URL + path,{
+      method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(20000)
+    });
+  } catch {
+    throw Error('Нет связи с Supabase. Данные обновятся после восстановления соединения.');
+  }
   if (!response.ok) {
-    const error = Error(response.status === 401 ? 'Войдите снова.' :
-      response.status === 403 ? 'У аккаунта нет доступа к этому отчёту.' : 'Supabase вернул ошибку HTTP ' + response.status + '.');
+    const error = Error(response.status === 403 ? 'У аккаунта нет доступа к этим данным.' :
+      'Supabase вернул ошибку HTTP ' + response.status + '.');
     error.status = response.status;
+    error.code = (await response.json().catch(() => null))?.error_code;
     throw error;
   }
   return response.status === 204 ? null : response.json();
+}
+
+function accessFor(session, rejected) {
+  const active = () => {
+    if (token !== session) throw Error('Сессия изменена.');
+  };
+  active();
+  const valid = () => session.access !== rejected && session.expiresAt > Date.now() + 60000;
+  if (valid()) return Promise.resolve(session.access);
+  if (refreshes.has(session)) return refreshes.get(session);
+
+  const update = async () => {
+    active();
+    const stored = readStoredSession();
+    if (stored?.id === session.id && stored.refresh !== session.refresh) Object.assign(session,stored);
+    if (valid()) return session.access;
+    let data;
+    try {
+      data = await post('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh});
+    } catch (error) {
+      if (token === session && ['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','user_not_found','user_banned'].includes(error.code)) {
+        signOut('Сессия завершена. Войди снова.');
+      }
+      throw error;
+    }
+    active();
+    applyAuthResponse(session,data);
+    persistSession(session);
+    return session.access;
+  };
+  const task = (navigator.locks
+    ? navigator.locks.request(storageKey,update)
+    : update()).finally(() => refreshes.delete(session));
+  refreshes.set(session,task);
+  return task;
+}
+
+async function request(path,body,session=token) {
+  if (!session) return post(path,body);
+  const access = await accessFor(session);
+  try {
+    return await post(path,body,access);
+  } catch (error) {
+    if (error.status !== 401 || token !== session) throw error;
+    return post(path,body,await accessFor(session,access));
+  }
 }
 const rpc = (name,session) => request('/rest/v1/rpc/'+name,{},session);
 function note(text) { $('notice').textContent = text; }
@@ -555,8 +634,7 @@ async function refresh(reportError=true) {
       }
     }).catch(error=>{
       if (token === session) {
-        if (error.status === 401) signOut('Сессия истекла. Войдите снова.');
-        else if (reportError) note(error.message);
+        if (reportError) note(error.message);
       }
     }).finally(()=>{refreshing=undefined;$('refresh').disabled=false;});
   return refreshing;
@@ -588,27 +666,24 @@ async function progress() {
     } catch (error) {
       if (token !== session) return;
       $('start').disabled = true;
-      if (error.status===401) signOut('Сессия истекла. Войдите снова.');
-      else $('scan-state').textContent = 'Статус обхода недоступен';
+      $('scan-state').textContent = 'Статус обхода недоступен';
     }
   })().finally(()=>{progressPromise=undefined;});
   return progressPromise;
 }
 
-async function connect(accessToken) {
-  if (!accessToken) throw Error('Supabase не выдал сессию.');
-  token = accessToken;
-  sessionStorage.setItem(storageKey,token);
+async function connect(session) {
+  token = session;
   $('workspace').hidden = false;
   $('top-actions').hidden = false;
   $('login').hidden = true;
   $('meta').textContent = 'Склад · Supabase';
   note('');
   await refresh();
-  if (token !== accessToken) return;
+  if (token !== session) return;
   await progress();
-  if (token === accessToken) {
-    progressTimer = setInterval(progress,10000);
+  if (token === session) {
+    progressTimer = setInterval(() => { if (!document.hidden) progress(); },10000);
     stockTimer = setInterval(async () => {
       if (document.hidden) return;
       await refresh(false);
@@ -663,7 +738,7 @@ $('seller-check-form').onsubmit = async event => {
   }
 };
 
-function signOut(message='') {
+function signOut(message='', forget=true) {
   $('ranking-dialog').close();
   $('ranking-body').replaceChildren();
   stockRanking = [];
@@ -681,7 +756,9 @@ function signOut(message='') {
   renderShipments();
   clearDailyChart($('occupancy-chart'));
   token=undefined; latestRun=undefined; lastJob=undefined; sellers={};
-  sessionStorage.removeItem(storageKey);
+  if (forget) {
+    try { localStorage.removeItem(storageKey); } catch {}
+  }
   clearInterval(progressTimer);
   clearInterval(stockTimer);
   $('workspace').hidden=true;
@@ -699,7 +776,11 @@ $('login').onsubmit = async event=>{
   try {
     if (!SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_')) throw Error('Добавьте Publishable key в config.js.');
     const data=await request('/auth/v1/token?grant_type=password',{email:$('email').value.trim(),password:password.value},null);
-    await connect(data.access_token);
+    const session = {id:crypto.randomUUID()};
+    applyAuthResponse(session,data);
+    const connected = connect(session);
+    persistSession(session);
+    await connected;
   } catch (error) {
     note(error.status===400 || error.status===401 ? 'Проверьте email и пароль Supabase Auth.' : error.message);
   } finally {password.value='';button.disabled=false;}
@@ -717,10 +798,30 @@ $('start').onclick = async ()=>{
   await progress();
 };
 $('refresh').onclick = async ()=>{note('');await refresh();await progress();};
-$('logout').onclick = ()=>signOut();
+$('logout').onclick = () => {
+  const access = token?.access;
+  signOut();
+  if (access) post('/auth/v1/logout?scope=local',{},access).catch(() => {});
+};
 $('schedule').textContent = SCAN_SCHEDULE_MSK+' МСК';
 route();
-const stored = sessionStorage.getItem(storageKey);
+try { sessionStorage.removeItem(legacyStorageKey); } catch {}
+const stored = readStoredSession();
+
+async function resumeSession() {
+  if (!token || document.hidden) return;
+  await refresh();
+  await progress();
+}
+document.addEventListener('visibilitychange',resumeSession);
+window.addEventListener('pageshow', event => { if (event.persisted) resumeSession(); });
+window.addEventListener('online',resumeSession);
+window.addEventListener('storage', event => {
+  if (event.key !== storageKey || !token) return;
+  const session = readStoredSession();
+  if (session?.id === token.id) Object.assign(token,session);
+  else signOut('Сессия изменена в другой вкладке.',false);
+});
 
 
 let historyBusy = false;
@@ -798,7 +899,7 @@ $('history-export').onclick = async () => {
     $('history-export').disabled=!$('history-shop').value;
   }
 };
-if (stored) connect(stored).catch(error=>signOut(error.message));
+if (stored) connect(stored).catch(error=>note(error.message));
 
 
 
