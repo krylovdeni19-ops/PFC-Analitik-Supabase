@@ -683,6 +683,143 @@ function renderShipments() {
 
 $('shipment-period').addEventListener('change', renderShipments);
 
+let movementRows = [];
+let movementSelected;
+let movementSequence = 0;
+const movementChart = $('movement-chart');
+
+const movementValue = (value, units = '') =>
+  value == null ? 'Нет данных' : number.format(value) + (units ? ' ' + units : '');
+
+function selectMovementDay(row) {
+  movementSelected = row.day;
+  $('movement-readout').hidden = false;
+  $('movement-date').textContent = shortDay(row.day) + ' · МСК';
+  $('movement-received').textContent = movementValue(row.received,'шт.');
+  $('movement-stock').textContent = movementValue(row.stock,'шт.');
+  $('movement-occupied').textContent = movementValue(row.occupied,'МХ');
+  $('movement-scan-time').textContent = row.last_start
+    ? 'Обходы: ' + dateTime(row.first_start) + ' → ' + dateTime(row.last_start)
+    : 'В этот день нет полного обхода.';
+  for (const mark of movementChart.querySelectorAll('[data-day]')) {
+    mark.setAttribute('aria-pressed',String(mark.dataset.day === movementSelected));
+  }
+}
+
+function paintMovement() {
+  const width = Math.floor(movementChart.clientWidth);
+  movementChart.replaceChildren();
+  if (width < 200 || !movementRows.some(row => row.stock != null)) return;
+  const height = width < 550 ? 235 : 310;
+  const left = width < 550 ? 51 : 66;
+  const right = width - 49, top = 29, bottom = height - 33;
+  const slot = (right-left)/movementRows.length;
+  const x = index => left + slot*(index+0.5);
+  const maxAxis = values => {
+    const raw = Math.max(1,...values)/4;
+    const power = 10 ** Math.floor(Math.log10(Math.max(1,raw)));
+    return ([1,2,5,10].find(n => n*power >= raw) || 10)*power*4;
+  };
+  const maxUnits = maxAxis(movementRows.flatMap(row => [row.stock ?? 0,row.received ?? 0]));
+  const maxCells = maxAxis(movementRows.map(row => row.occupied ?? 0));
+  const y = (value,max) => bottom - (bottom-top)*value/max;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 '+width+' '+height);
+  svg.setAttribute('role','group');
+  svg.setAttribute('aria-label','Движение и загрузка склада по дням');
+  function mark(tag,attrs,label) {
+    const el = document.createElementNS(ns,tag);
+    for (const [key,value] of Object.entries(attrs)) el.setAttribute(key,value);
+    if (label !== undefined) el.textContent = label;
+    svg.append(el);
+    return el;
+  }
+  for (let i=0;i<=4;i++) {
+    const level = bottom - (bottom-top)*i/4;
+    mark('line',{x1:left,x2:right,y1:level,y2:level,class:'movement-grid'});
+    mark('text',{x:left-8,y:level+4,'text-anchor':'end'},number.format(maxUnits*i/4));
+    mark('text',{x:right+8,y:level+4,class:'movement-mx-label'},number.format(maxCells*i/4));
+  }
+  mark('text',{x:left,y:15},'Штук');
+  mark('text',{x:right,y:15,'text-anchor':'end',class:'movement-mx-label'},'МХ');
+  const barWidth = Math.min(42,slot*.62);
+  movementRows.forEach((row,i) => {
+    if (row.received != null) {
+      const barY = y(row.received,maxUnits);
+      mark('rect',{x:x(i)-barWidth/2,y:barY,width:barWidth,height:bottom-barY,rx:2,class:'movement-bar'});
+    }
+    const labelStep = Math.max(1,Math.ceil(38/slot));
+    if (i===movementRows.length-1 || (i%labelStep===0 && movementRows.length-1-i>=labelStep)) {
+      mark('text',{x:x(i),y:bottom+21,'text-anchor':'middle'},shortDay(row.day));
+    }
+  });
+  for (const [key,max] of [['stock',maxUnits],['occupied',maxCells]]) {
+    let path = '', next = 'M';
+    movementRows.forEach((row,i) => {
+      if (row[key] == null) {next = 'M'; return;}
+      path += next+x(i)+' '+y(row[key],max)+' ';
+      next = 'L';
+    });
+    mark('path',{d:path,class:'movement-line movement-'+key});
+    movementRows.forEach((row,i) => {
+      if (row[key] != null) mark('circle',{cx:x(i),cy:y(row[key],max),r:3,class:'movement-dot movement-'+key});
+    });
+  }
+  movementRows.forEach((row,i) => {
+    const hit = mark('rect',{x:left+slot*i,y:top,width:slot,height:bottom-top,
+      class:'movement-hit',tabindex:0,role:'button','data-day':row.day,
+      'aria-pressed':String(row.day===movementSelected),
+      'aria-label':shortDay(row.day)+'. Принято: '+movementValue(row.received,'шт.')+
+        '. Остаток: '+movementValue(row.stock,'шт.')+'. Занято: '+movementValue(row.occupied,'МХ')});
+    hit.addEventListener('pointerenter',event => { if (event.pointerType === 'mouse') selectMovementDay(row); });
+    hit.addEventListener('click',() => selectMovementDay(row));
+    hit.addEventListener('keydown',event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        selectMovementDay(row);
+      }
+    });
+  });
+  movementChart.append(svg);
+}
+new ResizeObserver(paintMovement).observe(movementChart);
+
+async function refreshMovement() {
+  const session = token;
+  if (!session) return;
+  const seq = ++movementSequence;
+  const period_days = Number($('movement-period').value);
+  const status = $('movement-status');
+  status.textContent = 'Загружаем срезы…';
+  let rows;
+  try {
+    rows = await request('/rest/v1/rpc/pfc_warehouse_movement',{period_days},session);
+  } catch {
+    if (session !== token || seq !== movementSequence) return;
+    movementRows = [];
+    paintMovement();
+    $('movement-readout').hidden = true;
+    $('movement-details').hidden = true;
+    status.textContent = 'Не удалось загрузить данные. Нажми «Обновить».';
+    return;
+  }
+  if (session !== token || seq !== movementSequence) return;
+  movementRows = rows;
+  const last = rows.findLast(row => row.stock != null);
+  const selected = rows.find(row => row.day === movementSelected && row.stock != null) || last;
+  $('movement-details').hidden = !last;
+  $('movement-readout').hidden = !last;
+  status.textContent = last ? '' : 'За выбранный период нет полных обходов.';
+  const tbody = $('movement-body');
+  tbody.replaceChildren();
+  for (const row of rows) addRow(tbody,[shortDay(row.day),movementValue(row.received),movementValue(row.stock),
+    movementValue(row.occupied),dateTime(row.first_start),dateTime(row.last_start)]);
+  if (selected) selectMovementDay(selected);
+  paintMovement();
+}
+$('movement-period').onchange = refreshMovement;
+
 async function refresh(reportError=true) {
   if (refreshing) return refreshing;
   const session = token;
@@ -708,7 +845,7 @@ async function refresh(reportError=true) {
         $('chart-note').textContent = message;
         addRow($('runs-body'),[message]).cells[0].colSpan=6;
       }
-      await refreshDailyChanges();
+      await Promise.all([refreshDailyChanges(),refreshMovement()]);
     }).catch(error=>{
       if (token === session) {
         if (reportError) note(error.message);
@@ -866,6 +1003,14 @@ $('seller-link-form').onsubmit = async event => {
 };
 
 function signOut(message='', forget=true) {
+  movementSequence++;
+  movementRows = [];
+  movementSelected = undefined;
+  movementChart.replaceChildren();
+  $('movement-body').replaceChildren();
+  $('movement-status').textContent = '';
+  $('movement-readout').hidden = true;
+  $('movement-details').hidden = true;
   $('seller-link-form').reset();
   $('seller-link-status').textContent = '';
   $('seller-link-details').open = false;
@@ -1039,6 +1184,12 @@ if (stored) connect(stored).catch(error=>note(error.message));
 
 
 const dashboardMethods = {
+  movement: [
+    ['Что показывает', 'По московским датам за 7 или 30 дней: приёмку по приросту, остаток в штуках и количество занятых МХ. Штуки читаются по левой оси, адреса — по правой.'],
+    ['Как считается приёмка', 'Суммируем остаток по каждому БК во всём складе в первом и последнем полном обходе дня, затем складываем положительные разницы. Перекладка внутри склада не увеличивает показатель. Это оценка по остаткам.'],
+    ['Как считаются остальные показатели', 'Остаток — сумма штук в последнем полном обходе дня. Занятые МХ — адреса с товаром в том же обходе. Дата определяется по времени старта обхода.'],
+    ['Если данные пропущены', 'При одном полном обходе видны остаток и занятые МХ. Для приёмки нужны два полных обхода с одинаковым набором адресов. Нажми на дату или раскрой таблицу, чтобы увидеть значения и время срезов.']
+  ],
   shipments: [
     ['Что показывает', 'Количество штук по операциям WB «Подготовка к отгрузке» для этого ПФЦ. Данные записываются в журнал отгрузок Supabase по московской дате. Штатный сбор выполняется в начале вечернего обхода в 23:00 МСК. Возможна ручная корректировка итогов.'],
     ['Как устроено сравнение', 'Текущий период — 7 или 30 календарных дней, включая сегодня. Предыдущий — столько же дней непосредственно перед ним. Бирюзовые столбцы — текущий период, синие — предыдущий. Сопоставляются первый день с первым, второй со вторым и так далее. Подсказка столбца показывает обе фактические даты.'],
