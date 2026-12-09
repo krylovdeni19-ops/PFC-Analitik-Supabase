@@ -499,8 +499,6 @@ $('changes-export').onclick = () => {
 };
 
 function showHistory(data) {
-  drawDailyChart($('occupancy-chart'), data.trend.map(({day, occupied}) => ({day, quantity: occupied})), 'Занято, МХ');
-  $('chart-note').textContent = data.trend.length ? 'Показано дней с полным обходом: '+data.trend.length : 'Пока нет полных обходов.';
   const tbody = $('runs-body');
   tbody.replaceChildren();
   for (const run of data.runs) {
@@ -698,6 +696,7 @@ function selectMovementDay(row) {
   $('movement-received').textContent = movementValue(row.received,'шт.');
   $('movement-stock').textContent = movementValue(row.stock,'шт.');
   $('movement-occupied').textContent = movementValue(row.occupied,'МХ');
+  $('movement-estimate').textContent = 'Прирост по обходам: ' + movementValue(row.estimated_increase,'шт.');
   $('movement-scan-time').textContent = row.last_start
     ? 'Обходы: ' + dateTime(row.first_start) + ' → ' + dateTime(row.last_start)
     : 'В этот день нет полного обхода.';
@@ -709,7 +708,7 @@ function selectMovementDay(row) {
 function paintMovement() {
   const width = Math.floor(movementChart.clientWidth);
   movementChart.replaceChildren();
-  if (width < 200 || !movementRows.some(row => row.stock != null)) return;
+  if (width < 200 || !movementRows.some(row => row.stock != null || row.received != null)) return;
   const height = width < 550 ? 235 : 310;
   const left = width < 550 ? 51 : 66;
   const right = width - 49, top = 29, bottom = height - 33;
@@ -770,7 +769,7 @@ function paintMovement() {
     const hit = mark('rect',{x:left+slot*i,y:top,width:slot,height:bottom-top,
       class:'movement-hit',tabindex:0,role:'button','data-day':row.day,
       'aria-pressed':String(row.day===movementSelected),
-      'aria-label':shortDay(row.day)+'. Принято: '+movementValue(row.received,'шт.')+
+      'aria-label':shortDay(row.day)+'. Приёмка WB: '+movementValue(row.received,'шт.')+
         '. Остаток: '+movementValue(row.stock,'шт.')+'. Занято: '+movementValue(row.occupied,'МХ')});
     hit.addEventListener('pointerenter',event => { if (event.pointerType === 'mouse') selectMovementDay(row); });
     hit.addEventListener('click',() => selectMovementDay(row));
@@ -806,14 +805,14 @@ async function refreshMovement() {
   }
   if (session !== token || seq !== movementSequence) return;
   movementRows = rows;
-  const last = rows.findLast(row => row.stock != null);
-  const selected = rows.find(row => row.day === movementSelected && row.stock != null) || last;
+  const last = rows.findLast(row => row.stock != null || row.received != null);
+  const selected = rows.find(row => row.day === movementSelected && (row.stock != null || row.received != null)) || last;
   $('movement-details').hidden = !last;
   $('movement-readout').hidden = !last;
   status.textContent = last ? '' : 'За выбранный период нет полных обходов.';
   const tbody = $('movement-body');
   tbody.replaceChildren();
-  for (const row of rows) addRow(tbody,[shortDay(row.day),movementValue(row.received),movementValue(row.stock),
+  for (const row of rows) addRow(tbody,[shortDay(row.day),movementValue(row.received),movementValue(row.estimated_increase),movementValue(row.stock),
     movementValue(row.occupied),dateTime(row.first_start),dateTime(row.last_start)]);
   if (selected) selectMovementDay(selected);
   paintMovement();
@@ -840,9 +839,7 @@ async function refresh(reportError=true) {
       if (history.status === 'fulfilled') showHistory(history.value);
       else {
         $('runs-body').replaceChildren();
-        clearDailyChart($('occupancy-chart'));
         const message = 'История недоступна. Проверьте установку analytics.sql.';
-        $('chart-note').textContent = message;
         addRow($('runs-body'),[message]).cells[0].colSpan=6;
       }
       await Promise.all([refreshDailyChanges(),refreshMovement()]);
@@ -1034,7 +1031,6 @@ function signOut(message='', forget=true) {
   $('seller-check-result').hidden = true;
   shipmentRows = null;
   renderShipments();
-  clearDailyChart($('occupancy-chart'));
   token=undefined; latestRun=undefined; lastJob=undefined; sellers={};
   if (forget) {
     try { localStorage.removeItem(storageKey); } catch {}
@@ -1185,10 +1181,10 @@ if (stored) connect(stored).catch(error=>note(error.message));
 
 const dashboardMethods = {
   movement: [
-    ['Что показывает', 'По московским датам за 7 или 30 дней: приёмку по приросту, остаток в штуках и количество занятых МХ. Штуки читаются по левой оси, адреса — по правой.'],
-    ['Как считается приёмка', 'Суммируем остаток по каждому БК во всём складе в первом и последнем полном обходе дня, затем складываем положительные разницы. Перекладка внутри склада не увеличивает показатель. Это оценка по остаткам.'],
+    ['Что показывает', 'По московским датам за 7 или 30 дней: фактическую приёмку из транзакций WB, остаток в штуках и количество занятых МХ. Штуки читаются по левой оси, адреса — по правой.'],
+    ['Приёмка WB и прирост', 'На графике показаны записанные итоги операции «Приемка Товара от Продавца» из WB. Если итог за дату не внесён, столбца нет. Прирост по обходам — отдельная оценка: сумма положительных изменений остатков по БК между первым и последним полными срезами.'],
     ['Как считаются остальные показатели', 'Остаток — сумма штук в последнем полном обходе дня. Занятые МХ — адреса с товаром в том же обходе. Дата определяется по времени старта обхода.'],
-    ['Если данные пропущены', 'При одном полном обходе видны остаток и занятые МХ. Для приёмки нужны два полных обхода с одинаковым набором адресов. Нажми на дату или раскрой таблицу, чтобы увидеть значения и время срезов.']
+    ['Если данные пропущены', 'При одном полном обходе видны остаток и занятые МХ. Для прироста нужны два полных обхода с одинаковым набором адресов. Приёмка WB доступна за даты с внесённым итогом, независимо от количества обходов. Нажми на дату или раскрой таблицу, чтобы увидеть значения и время срезов.']
   ],
   shipments: [
     ['Что показывает', 'Количество штук по операциям WB «Подготовка к отгрузке» для этого ПФЦ. Данные записываются в журнал отгрузок Supabase по московской дате. Штатный сбор выполняется в начале вечернего обхода в 23:00 МСК. Возможна ручная корректировка итогов.'],

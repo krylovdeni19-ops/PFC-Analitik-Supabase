@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=warehouse-movement-1">
+<link rel="stylesheet" href="./style.css?v=warehouse-receipts-2">
 
 </head>
 <body><div class="layout">
@@ -61,18 +61,8 @@
 <div><dt data-help="units">Товаров на складе</dt><dd id="overview-units">—</dd><small>штук</small></div>
 <div><dt data-help="free">Свободные МХ</dt><dd id="overview-free">—</dd></div>
 <div><dt data-help="stores">Магазинов в остатках</dt><dd id="overview-stores">—</dd></div>
-<div><dt data-help="received">Принято сегодня</dt><dd id="received-today">—</dd><small id="received-note"></small></div>
+<div><dt data-help="received">Прирост сегодня</dt><dd id="received-today">—</dd><small id="received-note"></small></div>
 </dl>
-<section class="panel movement-panel" aria-label="Движение и загрузка склада">
-<div class="section-title"><h2 data-help="movement">Движение и загрузка склада</h2><label>Период <select id="movement-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
-<ul class="movement-legend"><li>Принято, шт.</li><li>Остаток, шт.</li><li>Занято, МХ</li></ul>
-<p id="movement-status" class="muted" role="status"></p>
-<div id="movement-chart"></div>
-<div class="movement-readout" id="movement-readout" hidden>
-<strong id="movement-date"></strong><dl><div><dt>Принято</dt><dd id="movement-received"></dd></div><div><dt>Остаток</dt><dd id="movement-stock"></dd></div><div><dt>Занято</dt><dd id="movement-occupied"></dd></div></dl>
-<p class="muted" id="movement-scan-time"></p></div>
-<details id="movement-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Принято, шт.</th><th>Остаток, шт.</th><th>Занято, МХ</th><th>Первый обход</th><th>Последний обход</th></tr></thead><tbody id="movement-body"></tbody></table></div></details>
-</section>
 <div class="overview-grid">
 <section class="panel overview-shipment" aria-label="Отгрузки"><div class="section-title"><h2 data-help="shipments">Подготовлено к отгрузке</h2><label>Период <select id="shipment-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
 <p class="shipment-today" id="shipment-today"></p>
@@ -97,7 +87,16 @@
 <ul class="storage-legend"><li>До 70%</li><li>70–100%</li><li>100% и выше</li></ul>
 </section>
 </div>
-<section class="panel overview-history"><div class="section-title"><h2 data-help="trend">Динамика занятых МХ</h2><span class="muted">До 7 полных срезов</span></div><div class="daily-chart" id="occupancy-chart"></div><p id="chart-note" class="chart-note muted"></p></section>
+<section class="panel movement-panel" aria-label="Движение и загрузка склада">
+<div class="section-title"><h2 data-help="movement">Движение и загрузка склада</h2><label>Период <select id="movement-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
+<ul class="movement-legend"><li>Приёмка WB, шт.</li><li>Остаток, шт.</li><li>Занято, МХ</li></ul>
+<p id="movement-status" class="muted" role="status"></p>
+<div id="movement-chart"></div>
+<div class="movement-readout" id="movement-readout" hidden>
+<strong id="movement-date"></strong><dl><div><dt>Приёмка WB</dt><dd id="movement-received"></dd></div><div><dt>Остаток</dt><dd id="movement-stock"></dd></div><div><dt>Занято</dt><dd id="movement-occupied"></dd></div></dl>
+<p class="muted" id="movement-estimate"></p><p class="muted" id="movement-scan-time"></p></div>
+<details id="movement-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Приёмка WB, шт.</th><th>Прирост по обходам, шт.</th><th>Остаток, шт.</th><th>Занято, МХ</th><th>Первый обход</th><th>Последний обход</th></tr></thead><tbody id="movement-body"></tbody></table></div></details>
+</section>
 <div class="overview-side store-rankings">
 <section class="panel overview-ranking"><div class="section-title"><h2 data-help="stockRank">Магазины по остаткам</h2><button class="button" type="button" id="stock-ranking-open" disabled>Все магазины</button></div><ol class="ranking-list" id="overview-ranking"></ol><p class="muted" id="overview-unlinked"></p></section>
 <section class="panel overview-ranking"><div class="section-title"><h2 data-help="consumption">Магазины по расходу</h2><button class="button" type="button" id="consumption-ranking-open" disabled>Все магазины</button></div><p class="muted ranking-period" id="consumption-period"></p><ol class="ranking-list" id="consumption-ranking"></ol><p class="muted ranking-note" id="consumption-note"></p></section>
@@ -114,7 +113,7 @@
 <div class="section-title"><h2 id="method-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
 <div id="method-body"></div>
 </dialog>
-<script src="./config.js"></script><script src="./app.js?v=warehouse-movement-1"></script>
+<script src="./config.js"></script><script src="./app.js?v=warehouse-receipts-2"></script>
 </body></html>
 
 
