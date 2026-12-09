@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=shipment-layout-2">
+<link rel="stylesheet" href="./style.css?v=seller-link-1">
 
 </head>
 <body><div class="layout">
@@ -36,7 +36,15 @@
 <label>НМ товара <input id="seller-check-article" inputmode="numeric" pattern="[1-9][0-9]{0,15}" required placeholder="Артикул WB"></label>
 <button id="seller-check-submit" type="submit">Проверить магазин</button>
 </form>
-<p id="seller-check-status" class="muted" role="status"></p><dl id="seller-check-result" hidden></dl></section>
+<p id="seller-check-status" class="muted" role="status"></p><dl id="seller-check-result" hidden></dl>
+<details id="seller-link-details" class="seller-link-details"><summary>Привязать магазин вручную</summary>
+<form id="seller-link-form" class="seller-check-form">
+<label>НМ товара <input id="seller-link-article" inputmode="numeric" pattern="[1-9][0-9]{0,15}" required></label>
+<label>ID или ссылка на магазин WB <input id="seller-link-id" required placeholder="12345 или ссылка /seller/12345"></label>
+<label>Название магазина <input id="seller-link-name" maxlength="200" required></label>
+<button class="button" type="submit">Сохранить привязку</button>
+</form>
+<p id="seller-link-status" class="muted" role="status"></p></details></section>
 <section class="panel" aria-label="Загрузка склада"><h2 data-help="load">Загрузка склада</h2><strong class="util" id="util">—</strong><div class="meter" aria-hidden="true"><span id="meter"></span></div><p class="muted" id="util-label"></p><a href="#map">Открыть карту →</a></section>
 <section class="panel" aria-label="Расписание"><h2 data-help="schedule">Расписание обходов</h2><p id="schedule"></p><a href="#runs">Журнал обходов →</a></section>
 </div></div>
@@ -96,7 +104,7 @@
 <div class="section-title"><h2 id="method-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
 <div id="method-body"></div>
 </dialog>
-<script src="./config.js"></script><script src="./app.js?v=shipment-layout-2"></script>
+<script src="./config.js"></script><script src="./app.js?v=seller-link-1"></script>
 </body></html>
 
 

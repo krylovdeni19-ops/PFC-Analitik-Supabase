@@ -815,7 +815,60 @@ $('seller-check-form').onsubmit = async event => {
   }
 };
 
+function parseWbShopId(value) {
+  const clean = value.trim();
+  if (/^[1-9]\d{0,15}$/.test(clean)) return clean;
+  try {
+    const url = new URL(clean);
+    if (['https://wildberries.ru','https://www.wildberries.ru'].includes(url.origin)) {
+      return url.pathname.match(/^\/seller\/([1-9]\d{0,15})\/?$/)?.[1];
+    }
+  } catch {
+    // Invalid input is reported next to the form.
+  }
+}
+
+$('seller-link-details').addEventListener('toggle', () => {
+  if ($('seller-link-details').open && !$('seller-link-article').value) {
+    $('seller-link-article').value = $('seller-check-article').value;
+  }
+});
+$('seller-link-form').onsubmit = async event => {
+  event.preventDefault();
+  const session = token;
+  if (!session) return;
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
+  const status = $('seller-link-status');
+  const shop_id = parseWbShopId($('seller-link-id').value);
+  const shop_name = $('seller-link-name').value.trim();
+  const nm = $('seller-link-article').value.trim();
+  if (!shop_id || !shop_name) {
+    status.textContent = 'Укажи ID или ссылку на магазин WB и его название.';
+    return;
+  }
+  button.disabled = true;
+  status.textContent = 'Сохраняем привязку…';
+  try {
+    const saved = await request('/rest/v1/rpc/pfc_link_seller',{nm,shop_id,shop_name},session);
+    if (token !== session) return;
+    if (!saved) {
+      status.textContent = 'Этот НМ уже привязан к другому магазину.';
+      return;
+    }
+    status.textContent = 'Привязка сохранена.';
+    await refresh();
+  } catch (error) {
+    if (token === session) status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
 function signOut(message='', forget=true) {
+  $('seller-link-form').reset();
+  $('seller-link-status').textContent = '';
+  $('seller-link-details').open = false;
   reportSequence++;
   selectedChanges = null;
   renderChanges();
