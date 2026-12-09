@@ -216,3 +216,8 @@ dialog{background:var(--paper);color:var(--text);border-color:#556172}
 #movement-details summary{cursor:pointer;padding-block:6px}
 .movement-zero{stroke:#778697}
 .movement-bar.movement-negative{fill:#ef8794}
+
+#expense-dialog{width:min(94vw,730px);max-height:85dvh}
+#expense-dialog .section-title h2{overflow-wrap:anywhere;min-width:0}
+.expense-link{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-underline-offset:.2em;cursor:pointer;overflow-wrap:anywhere}
+.expense-link:hover,.expense-link:focus-visible{color:#57dfbe}

@@ -310,12 +310,14 @@ let consumptionReport = null;
 function drawRanking(id, entries) {
   const ranking = $(id);
   ranking.replaceChildren();
-  for (const {name, quantity} of entries.slice(0,5)) {
+  for (const entry of entries.slice(0,5)) {
+    const {name, quantity} = entry;
     const row = document.createElement('li');
     const title = document.createElement('span');
     const value = document.createElement('strong');
     const track = document.createElement('div');
-    title.textContent = name;
+    if (id === 'consumption-ranking' && entry.articles) title.append(expenseButton(entry));
+    else title.textContent = name;
     value.textContent = number.format(quantity);
     track.className = 'ranking-track';
     track.style.setProperty('--share', (entries[0].quantity ? 100 * quantity / entries[0].quantity : 0) + '%');
@@ -327,7 +329,7 @@ function drawRanking(id, entries) {
 function showConsumption(report) {
   consumptionReport = report;
   const comparable = report?.intervals > 0;
-  $('consumption-ranking-open').disabled = !report?.stores.length;
+  $('consumption-ranking-open').disabled = !(comparable && (report.stores.length || report.unlinked_detail));
   $('consumption-period').textContent = comparable
     ? shortDay(report.from) + '–' + shortDay(report.to) + ' МСК · сравнений: ' + report.intervals
     : '';
@@ -340,7 +342,8 @@ function showConsumption(report) {
 }
 
 function openRanking(consumption) {
-  const rows = consumption ? consumptionReport?.stores : stockRanking;
+  const rows = consumption ? [...(consumptionReport?.stores || [])] : stockRanking;
+  if (consumption && consumptionReport?.unlinked_detail) rows.push(consumptionReport.unlinked_detail);
   if (!rows?.length) return;
   $('ranking-title').textContent = consumption ? 'Все магазины по расходу' : 'Все магазины по остаткам';
   $('ranking-context').textContent = consumption
@@ -349,9 +352,45 @@ function openRanking(consumption) {
   $('ranking-units').textContent = consumption ? 'Расход, шт.' : 'Остаток, шт.';
   const tbody = $('ranking-body');
   tbody.replaceChildren();
-  rows.forEach(({name, quantity},index) => addRow(tbody,[index+1,name,number.format(quantity)]));
+  rows.forEach((entry,index) => {
+    const {name, quantity} = entry;
+    const row = addRow(tbody,[consumption && entry.id == null ? '—' : index+1,name,number.format(quantity)]);
+    if (consumption && entry.articles) row.cells[1].replaceChildren(expenseButton(entry));
+  });
   $('ranking-dialog').showModal();
 }
+function expenseButton(entry, report = consumptionReport) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'expense-link';
+  button.textContent = entry.name || 'Без привязки к магазину';
+  button.onclick = () => openExpense(entry, report);
+  return button;
+}
+
+function openExpense(entry, report) {
+  const dailyCount = report.daily_count;
+  const formatAverage = quantity => dailyCount
+    ? new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 2}).format(quantity / dailyCount)
+    : '—';
+  $('expense-title').textContent = entry.name || 'Без привязки к магазину';
+  $('expense-summary').textContent = 'Всего ' + number.format(entry.quantity) +
+    ' шт. · Среднее ' + (dailyCount ? formatAverage(entry.daily_quantity) + ' шт./сутки' : 'недоступно') +
+    ' · Сопоставимых суток: ' + dailyCount;
+  const days = $('expense-days');
+  days.replaceChildren();
+  for (const {day, previous_day} of report.comparisons) {
+    addRow(days,[shortDay(previous_day) + ' → ' + shortDay(day),number.format(entry.days[day] ?? 0)]);
+  }
+  const articles = $('expense-articles');
+  articles.replaceChildren();
+  for (const {article, quantity, daily_quantity} of entry.articles) {
+    addRow(articles,[article,number.format(quantity),formatAverage(daily_quantity)]);
+  }
+  $('expense-empty').hidden = entry.articles.length > 0;
+  $('expense-dialog').showModal();
+}
+
 $('stock-ranking-open').onclick = () => openRanking(false);
 $('consumption-ranking-open').onclick = () => openRanking(true);
 
@@ -1038,6 +1077,11 @@ function signOut(message='', forget=true) {
   renderChanges();
   $('received-today').textContent = '—';
   $('received-note').textContent = '';
+  $('expense-dialog').close();
+  $('expense-title').textContent = '';
+  $('expense-summary').textContent = '';
+  $('expense-days').replaceChildren();
+  $('expense-articles').replaceChildren();
   $('ranking-dialog').close();
   $('ranking-body').replaceChildren();
   stockRanking = [];
@@ -1241,7 +1285,7 @@ const dashboardMethods = {
     ['Период и источник', 'Берём последний полный срез каждого доступного дня за период до 7 суток, включая срез на обеих границах. Используются обходы той же конфигурации МХ, что и последний полный обход. Нужны данные как минимум за два разных дня.'],
     ['Формула', 'Сначала суммируем остаток каждого НМ по складу. Для каждой пары соседних доступных срезов берём максимум из нуля и разницы «было − стало». Затем складываем снижения по НМ каждого магазина и по всем сравнениям.'],
     ['Пример', 'Остаток изменился 20 → 14 → 18 → 10. Расход по оценке: 6 + 0 + 8 = 14 шт. Пополнение на 4 не вычитается из расхода. Перекладка внутри склада не меняет суммарный остаток НМ.'],
-    ['Как читать рейтинг', 'Карточка показывает пять магазинов с наибольшим расходом. «Все магазины» открывает список, включая магазины с нулевым снижением за сравниваемые срезы. Расход по НМ без привязки показан отдельно. Через пропуск даты сравниваются ближайшие доступные срезы.'],
+    ['Как читать рейтинг', 'Карточка показывает пять магазинов с наибольшим расходом. «Все магазины» открывает список, включая магазины с нулевым снижением за сравниваемые срезы. Расход по НМ без привязки показан отдельно. По клику на магазин видны итоги по датам и по НМ. Среднее учитывает только пары соседних календарных дней, включая нулевой расход. Через пропуск даты сравниваются ближайшие доступные срезы, и расход за такой интервал входит в общий итог.'],
     ['Ограничение', 'Снижение может включать отгрузки, списания и другие корректировки. Поставки между двумя срезами могут скрыть часть расхода. Используй рейтинг как оценку движения запасов.']
   ],
   checked: [['Как считается', 'Количество уникальных адресов МХ в последнем полном срезе, который принял Supabase. Включает занятые и пустые адреса.'], ['Как использовать', 'Сверяй число с текущим реестром. Во время нового обхода сводка ещё показывает предыдущий полный срез. Прогресс текущего запуска отображается отдельно.']],

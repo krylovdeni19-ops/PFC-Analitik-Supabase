@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=kpi-compact-1">
+<link rel="stylesheet" href="./style.css?v=expense-detail-1">
 
 </head>
 <body><div class="layout">
@@ -109,11 +109,21 @@
 <dialog id="detail"><div class="section-title"><h2 id="detail-title"></h2><form method="dialog"><button class="button">Закрыть</button></form></div><div class="table"><table><thead><tr><th>Товар</th><th>БК</th><th>НМ</th><th>Штук</th></tr></thead><tbody id="detail-body"></tbody></table></div></dialog>
 <dialog id="ranking-dialog" aria-labelledby="ranking-title"><div class="section-title"><h2 id="ranking-title"></h2><form method="dialog"><button class="button">Закрыть</button></form></div>
 <p id="ranking-context" class="muted"></p><div class="table"><table><thead><tr><th>Место</th><th>Магазин WB</th><th id="ranking-units">Штук</th></tr></thead><tbody id="ranking-body"></tbody></table></div></dialog>
+<dialog id="expense-dialog" aria-labelledby="expense-title">
+<div class="section-title"><h2 id="expense-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
+<p id="expense-summary"></p>
+<p class="muted">Расход по снижению остатков. Среднее считается по соседним календарным дням с полными срезами, включая дни с нулевым расходом. Сравнения через пропуск показаны отдельными интервалами.</p>
+<h3>Расход по датам</h3>
+<div class="table"><table><thead><tr><th>Срезы, МСК</th><th>Расход, шт.</th></tr></thead><tbody id="expense-days"></tbody></table></div>
+<h3>Расход по НМ</h3>
+<div class="table"><table><thead><tr><th>НМ</th><th>Расход, шт.</th><th>Среднее, шт./сутки</th></tr></thead><tbody id="expense-articles"></tbody></table></div>
+<p class="muted" id="expense-empty" hidden>За этот период снижения остатков по НМ нет.</p>
+</dialog>
 <dialog id="method-dialog" aria-labelledby="method-title">
 <div class="section-title"><h2 id="method-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
 <div id="method-body"></div>
 </dialog>
-<script src="./config.js"></script><script src="./app.js?v=kpi-compact-1"></script>
+<script src="./config.js"></script><script src="./app.js?v=expense-detail-1"></script>
 </body></html>
 
 
