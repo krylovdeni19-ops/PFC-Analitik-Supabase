@@ -210,7 +210,23 @@ function renderSellers() {
   return unlinked;
 }
 
+const storageCapacity = 195000;
+const storagePercent = new Intl.NumberFormat('ru-RU', {style:'percent', maximumFractionDigits:1});
+
+function renderStorageCapacity(totalUnits) {
+  const scale = $('storage-scale');
+  const valid = Number.isFinite(totalUnits) && totalUnits >= 0;
+  $('storage-used').textContent = valid ? number.format(totalUnits) + ' ШК' : '—';
+  $('storage-percent').textContent = valid ? storagePercent.format(totalUnits / storageCapacity) : '—';
+  scale.hidden = !valid;
+  if (!valid) return;
+  const ratio = totalUnits / storageCapacity;
+  scale.style.setProperty('--position', Math.min(100, 100 * ratio / 1.2) + '%');
+  scale.setAttribute('aria-label', 'Заполнено ' + storagePercent.format(ratio) + ' от вместимости');
+}
+
 function renderOverview(cells, totalUnits) {
+  renderStorageCapacity(totalUnits);
   const size = cells.length;
   const share = Math.round(100 * occupied.size / size);
   $('overview-cells').textContent = number.format(size);
@@ -608,6 +624,7 @@ $('seller-check-form').onsubmit = async event => {
 };
 
 function signOut(message='') {
+  renderStorageCapacity(undefined);
   sellerCheck = null;
   $('seller-check-form').reset();
   $('seller-check-submit').disabled = false;
