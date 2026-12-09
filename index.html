@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=storage-capacity-1">
+<link rel="stylesheet" href="./style.css?v=storage-sidebar-2">
 
 </head>
 <body><div class="layout">
@@ -54,22 +54,24 @@
 <div><dt>Магазинов в остатках</dt><dd id="overview-stores">—</dd></div>
 </dl>
 <div class="overview-grid">
-<section class="panel storage-capacity" aria-labelledby="storage-title">
-<div class="section-title"><h2 id="storage-title">Хранение на ПФЦ</h2><strong id="storage-percent">—</strong></div>
-<dl class="storage-values"><div><dt>Заполнено по обходу</dt><dd id="storage-used">—</dd></div><div><dt>Вместимость</dt><dd>195 000 ШК</dd></div></dl>
-<div class="storage-scale" role="img" aria-label="Шкала заполнения" id="storage-scale" hidden><span></span></div>
-<ul class="storage-legend"><li>До 70%</li><li>70–100%</li><li>100% и выше</li></ul>
-</section>
 <section class="panel overview-shipment" aria-label="Отгрузки"><div class="section-title"><h2>Подготовлено к отгрузке</h2><label>Период <select id="shipment-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
 <p id="shipment-summary" class="shipment-summary" aria-live="polite"></p>
 <div id="shipment-legend" class="shipment-legend" hidden><span>Выбранный <strong id="shipment-current-range"></strong></span><span>Предыдущий <strong id="shipment-previous-range"></strong></span></div>
 <div id="shipment-chart" class="daily-chart"></div>
 <details id="shipment-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Штук</th><th>Пред. дата</th><th>Штук</th></tr></thead><tbody id="shipment-body"></tbody></table></div></details>
 </section>
+<div class="overview-side">
 <section class="panel overview-load"><div class="section-title"><h2>Загрузка склада</h2><a href="#map">Карта МХ →</a></div>
 <div class="occupancy-ring" id="overview-ring"><div><strong id="overview-percent">—</strong><span>занято МХ</span></div></div>
 <dl class="zone-metrics" id="overview-zones"></dl>
 </section>
+<section class="panel storage-capacity" aria-labelledby="storage-title">
+<div class="section-title"><h2 id="storage-title">Хранение на ПФЦ</h2><strong id="storage-percent">—</strong></div>
+<dl class="storage-values"><div><dt>Заполнено по обходу</dt><dd id="storage-used">—</dd></div><div><dt>Вместимость</dt><dd>195 000 ШК</dd></div></dl>
+<div class="storage-scale" role="img" aria-label="Шкала заполнения" id="storage-scale" hidden><span></span></div>
+<ul class="storage-legend"><li>До 70%</li><li>70–100%</li><li>100% и выше</li></ul>
+</section>
+</div>
 <section class="panel overview-history"><div class="section-title"><h2>Динамика занятых МХ</h2><span class="muted">До 7 полных срезов</span></div><div class="daily-chart" id="occupancy-chart"></div><p id="chart-note" class="chart-note muted"></p></section>
 <section class="panel overview-ranking"><div class="section-title"><h2>Магазины по остаткам</h2><span class="muted">Штук</span></div><ol id="overview-ranking"></ol><p class="muted" id="overview-unlinked"></p></section>
 </div>
