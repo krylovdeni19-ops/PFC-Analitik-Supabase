@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=dashboard-help-1">
+<link rel="stylesheet" href="./style.css?v=daily-changes-1">
 
 </head>
 <body><div class="layout">
@@ -44,19 +44,23 @@
 <section id="map" data-page hidden aria-label="Карта МХ"><div class="panel"><div class="section-title"><h2 data-help="map">Адреса хранения</h2></div>
 <div class="filters"><label>Найти МХ<input type="search" id="cell-search" placeholder="Например, 04.01"></label><label>Зона<select id="map-zone"><option value="rack">Стеллажи</option><option value="pallet">Паллеты</option></select></label></div>
 <p class="muted legend"><i></i>Зелёные МХ заняты · серые свободны</p><div id="map-grid"></div></div></section>
-<section id="changes" data-page hidden aria-label="Изменения"><div class="panel"><div class="section-title"><h2 data-help="changes">Изменения между обходами</h2><span class="muted" id="comparison"></span></div>
-<div class="table"><table><thead><tr><th>МХ</th><th>Товар</th><th>Было</th><th>Стало</th><th>Разница</th></tr></thead><tbody id="changes-body"></tbody></table></div></div></section>
+<section id="changes" data-page hidden aria-label="Изменения"><div class="panel"><div class="section-title"><h2 data-help="changes">Изменения между обходами</h2><span class="muted" id="comparison" role="status"></span></div>
+<div class="filters"><label>Дата, МСК<input id="changes-date" type="date"></label><label>Поиск<input id="changes-search" type="search" placeholder="МХ, БК, НМ, товар или магазин"></label><label>Движение<select id="changes-direction"><option value="">Все изменения</option><option value="up">Прирост</option><option value="down">Снижение</option></select></label><button class="button" type="button" id="changes-export" disabled>Скачать CSV</button></div>
+<div class="table"><table><thead><tr><th>МХ</th><th>Товар</th><th>БК</th><th>НМ</th><th>Магазин</th><th>Было</th><th>Стало</th><th>Разница</th></tr></thead><tbody id="changes-body"></tbody></table></div></div></section>
 <section id="dashboard" data-page hidden aria-label="Обзор склада">
 <dl class="overview-metrics">
 <div><dt data-help="checked">Проверено МХ</dt><dd id="overview-cells">—</dd></div>
 <div><dt data-help="units">Товаров на складе</dt><dd id="overview-units">—</dd><small>штук</small></div>
 <div><dt data-help="free">Свободные МХ</dt><dd id="overview-free">—</dd></div>
 <div><dt data-help="stores">Магазинов в остатках</dt><dd id="overview-stores">—</dd></div>
+<div><dt data-help="received">Принято сегодня</dt><dd id="received-today">—</dd><small id="received-note"></small></div>
 </dl>
 <div class="overview-grid">
 <section class="panel overview-shipment" aria-label="Отгрузки"><div class="section-title"><h2 data-help="shipments">Подготовлено к отгрузке</h2><label>Период <select id="shipment-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
+<p class="shipment-today" id="shipment-today"></p>
 <p id="shipment-summary" class="shipment-summary" aria-live="polite"></p>
 <div id="shipment-legend" class="shipment-legend" hidden><span>Выбранный <strong id="shipment-current-range"></strong></span><span>Предыдущий <strong id="shipment-previous-range"></strong></span></div>
+<p class="muted shipment-average" id="shipment-average" hidden></p>
 <div id="shipment-chart" class="daily-chart"></div>
 <details id="shipment-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Штук</th><th>Пред. дата</th><th>Штук</th></tr></thead><tbody id="shipment-body"></tbody></table></div></details>
 </section>
@@ -89,7 +93,7 @@
 <div class="section-title"><h2 id="method-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
 <div id="method-body"></div>
 </dialog>
-<script src="./config.js"></script><script src="./app.js?v=persistent-login-1"></script>
+<script src="./config.js"></script><script src="./app.js?v=daily-changes-1"></script>
 </body></html>
 
 

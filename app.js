@@ -425,16 +425,80 @@ function showStock(data) {
   renderMap();
 }
 
+const todayMsk = () => moscowDay.format(new Date());
+let selectedChanges;
+let reportSequence = 0;
+let visibleChanges = [];
+const changesDate = $('changes-date');
+
+function changeValues(row) {
+  return [row.mx,row.name || '',row.barcode,row.article,sellers[row.article]?.[1] || '—',
+    row.before,row.after,row.after-row.before];
+}
+
+function renderChanges() {
+  const term = $('changes-search').value.trim().toLowerCase();
+  const direction = $('changes-direction').value;
+  const body = $('changes-body');
+  body.replaceChildren();
+  visibleChanges = (selectedChanges?.changes || []).map(changeValues).filter(row =>
+    (direction !== 'up' || row[7]>0) && (direction !== 'down' || row[7]<0) &&
+    row.slice(0,5).some(value => String(value).toLowerCase().includes(term)));
+  for (const row of visibleChanges) addRow(body,[...row.slice(0,7),row[7]>0 ? '+'+row[7] : row[7]]);
+  if (!visibleChanges.length) addRow(body,[selectedChanges?.comparable ? 'Совпадений нет' : 'Нет данных для сравнения']).cells[0].colSpan=8;
+  $('changes-export').disabled = !visibleChanges.length;
+}
+
+async function refreshDailyChanges() {
+  const session = token;
+  if (!session) return;
+  const today = todayMsk();
+  changesDate.max = today;
+  if (!changesDate.value) changesDate.value = today;
+  const day = changesDate.value;
+  const sequence = ++reportSequence;
+  const get = target_day => request('/rest/v1/rpc/pfc_daily_changes',{target_day},session);
+  const current = get(today);
+  const [daily, picked] = await Promise.allSettled([current, day === today ? current : get(day)]);
+  if (token !== session || sequence !== reportSequence) return;
+  const data = daily.status === 'fulfilled' ? daily.value : null;
+  $('received-today').textContent = data?.comparable ? number.format(data.received)+' шт.' : '—';
+  $('received-note').textContent = data?.comparable
+    ? [data.before,data.after].map(stamp => msk.format(new Date(stamp)).split(', ').at(-1)).join(' → ')+' МСК'
+    : data ? 'Нужны два сопоставимых среза' : 'Данные недоступны';
+  selectedChanges = picked.status === 'fulfilled' ? picked.value : null;
+  $('comparison').textContent = selectedChanges?.comparable
+    ? dateTime(selectedChanges.before)+' → '+dateTime(selectedChanges.after)+' МСК'
+    : !selectedChanges ? 'Отчёт недоступен'
+      : selectedChanges.count < 2 ? 'Нужны два полных обхода за выбранный день'
+      : 'Список МХ различается между обходами';
+  renderChanges();
+}
+
+changesDate.onchange = () => {
+  selectedChanges = null;
+  renderChanges();
+  $('comparison').textContent = 'Загружаем срезы…';
+  refreshDailyChanges();
+};
+$('changes-search').oninput = renderChanges;
+$('changes-direction').onchange = renderChanges;
+$('changes-export').onclick = () => {
+  const csv = [['МХ','Товар','БК','НМ','Магазин','Было','Стало','Разница'],...visibleChanges]
+    .map(row => row.map(value => {
+      const field = String(value);
+      const safe = typeof value === 'string' && /^[\s]*[=+@-]/.test(field) ? "'"+field : field;
+      return '"'+safe.replaceAll('"','""')+'"';
+    }).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'pfc-changes-'+changesDate.value+'.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+};
+
 function showHistory(data) {
-  const [before,after] = data.comparison || [];
-  $('comparison').textContent = after ? dateTime(before)+' → '+dateTime(after)+' МСК' : 'Нужны два полных обхода';
-  const changes = $('changes-body');
-  changes.replaceChildren();
-  for (const row of data.changes) {
-    const diff = row.after - row.before;
-    addRow(changes,[row.mx,row.name+' · '+row.barcode,row.before,row.after,(diff>0?'+':'')+diff]);
-  }
-  if (!changes.children.length) addRow(changes,[after?'Изменений нет':'Пока недостаточно данных']).cells[0].colSpan=5;
   drawDailyChart($('occupancy-chart'), data.trend.map(({day, occupied}) => ({day, quantity: occupied})), 'Занято, МХ');
   $('chart-note').textContent = data.trend.length ? 'Показано дней с полным обходом: '+data.trend.length : 'Пока нет полных обходов.';
   const tbody = $('runs-body');
@@ -540,6 +604,10 @@ function paintDailyChart(container, series, unit, availableWidth) {
     node('line', {x1: left, y1: height - 10, x2: left + 22, y2: height - 10, class: 'chart-trend'});
     node('text', {x: left + 28, y: height - 7}, 'Линейный тренд');
   }
+  if (container.id === 'shipment-chart' && points.length) {
+    const average = points.reduce((sum, point) => sum + point.quantity, 0) / points.length;
+    node('line', {x1:left,x2:right,y1:y(average),y2:y(average),class:'chart-average'});
+  }
   const tooltip = document.createElement('div');
   tooltip.className = 'chart-tooltip';
   tooltip.hidden = true;
@@ -577,6 +645,9 @@ function renderShipments() {
   body.replaceChildren();
   $('shipment-legend').hidden = !shipmentRows?.length;
   $('shipment-details').hidden = !shipmentRows?.length;
+  const today = shipmentRows?.find(row => row.day === todayMsk());
+  $('shipment-today').textContent = 'Сегодня · ' + (today ? number.format(today.quantity)+' шт.' : 'нет данных');
+  $('shipment-average').hidden = true;
   if (!shipmentRows?.length) {
     $('shipment-summary').textContent = shipmentRows ? 'За период данных нет' : 'История отгрузок недоступна';
     return;
@@ -591,6 +662,8 @@ function renderShipments() {
   });
   const known = series.filter(row => row.quantity !== undefined);
   const total = known.reduce((sum, row) => sum + row.quantity, 0);
+  $('shipment-average').hidden = !known.length;
+  if (known.length) $('shipment-average').textContent = 'Линия среднего · ' + shipmentAverage.format(total / known.length) + ' шт./день';
   $('shipment-summary').textContent = known.length
     ? 'Всего ' + number.format(total) + ' шт. · Среднее ' + shipmentAverage.format(total / known.length) + ' шт./день · Данных за ' + known.length + ' из ' + days + ' дн.'
     : 'За период данных нет';
@@ -611,7 +684,7 @@ async function refresh(reportError=true) {
   const session = token;
   $('refresh').disabled = true;
   refreshing = Promise.allSettled([rpc('read_pfc_stock',session),rpc('pfc_analitik_history',session),rpc('pfc_sellers',session),rpc('pfc_shipment_history',session),rpc('pfc_store_consumption',session)])
-    .then(([stock,history,directory,shipments,consumption])=>{
+    .then(async ([stock,history,directory,shipments,consumption])=>{
       if (token !== session) return;
       if (stock.status === 'rejected') throw stock.reason;
       shipmentRows = shipments.status === 'fulfilled' ? shipments.value : null;
@@ -625,13 +698,13 @@ async function refresh(reportError=true) {
         : 'Справочник недоступен. Проверьте запуск sellers.sql.';
       if (history.status === 'fulfilled') showHistory(history.value);
       else {
-        for (const id of ['changes-body','runs-body']) $(id).replaceChildren();
+        $('runs-body').replaceChildren();
         clearDailyChart($('occupancy-chart'));
         const message = 'История недоступна. Проверьте установку analytics.sql.';
-        $('comparison').textContent = message;
         $('chart-note').textContent = message;
         addRow($('runs-body'),[message]).cells[0].colSpan=6;
       }
+      await refreshDailyChanges();
     }).catch(error=>{
       if (token === session) {
         if (reportError) note(error.message);
@@ -739,6 +812,11 @@ $('seller-check-form').onsubmit = async event => {
 };
 
 function signOut(message='', forget=true) {
+  reportSequence++;
+  selectedChanges = null;
+  renderChanges();
+  $('received-today').textContent = '—';
+  $('received-note').textContent = '';
   $('ranking-dialog').close();
   $('ranking-body').replaceChildren();
   stockRanking = [];
@@ -908,7 +986,7 @@ const dashboardMethods = {
     ['Что показывает', 'Количество штук по операциям WB «Подготовка к отгрузке» для этого ПФЦ. Данные записываются в журнал отгрузок Supabase по московской дате. Штатный сбор выполняется в начале вечернего обхода в 23:00 МСК. Возможна ручная корректировка итогов.'],
     ['Как устроено сравнение', 'Текущий период — 7 или 30 календарных дней, включая сегодня. Предыдущий — столько же дней непосредственно перед ним. Бирюзовые столбцы — текущий период, синие — предыдущий. Сопоставляются первый день с первым, второй со вторым и так далее. Подсказка столбца показывает обе фактические даты.'],
     ['Формула', 'Всего — сумма известных значений текущего периода. Среднее — эта сумма, делённая на число дней с данными. Пример: 1 960 штук за 6 дней дают 326,7 шт./день. Пустая дата остаётся без столбца. Явно записанный ноль учитывается как день с данными.'],
-    ['Как читать тренд', 'Пунктир — линейная регрессия по известным значениям текущего периода. Она показывает направление изменения, без прогноза на будущие даты. Открой «Данные по дням» для точных чисел.'],
+    ['Как читать тренд', 'Пунктир — линейная регрессия по известным значениям текущего периода. Она показывает направление изменения, без прогноза на будущие даты. Горизонтальная линия показывает среднее за дни с данными в выбранном периоде. Показатель «Сегодня» берётся из записи за текущую дату по МСК. Открой «Данные по дням» для точных чисел.'],
     ['Ограничение', 'Операции после вечернего сбора могут отсутствовать в сумме. Для сверки закрытого дня используй фильтр по дате в журнале транзакций WB.']
   ],
   load: [
@@ -950,7 +1028,8 @@ const dashboardMethods = {
   seller: [['Как работает', 'Введите НМ товара. Запрос отправляется серверному обработчику, который пытается найти продавца в WB и показать доступные реквизиты.'], ['Что может повлиять', 'Если WB ограничивает доступ или не публикует часть реквизитов, эти данные могут быть недоступны. «Магазин не определён» в остатках означает, что связи с НМ пока нет в справочнике.']],
   schedule: [['Что показывает', 'Настроенные часы запуска автоматических обходов по МСК. Историю фактических запусков и результат смотри в «Журнале обходов».'], ['Ручной запуск', 'Кнопка «Запустить обход» отправляет отдельный запрос на сервер. Расписание отображается из настроек сайта.']],
   map: [['Откуда данные', 'Адреса и их состояние взяты из последнего полного среза. Зелёная карточка означает, что в МХ есть товар. Серые карточки — пустые адреса.'], ['Адаптивные полки', 'Когда проверены все три МХ на полке, одна занятая карточка растягивается на всю ширину, две делят ширину пополам. Поиск по адресу показывает реальные позиции. Нажатие открывает товары конкретного МХ.'], ['Ограничение', 'Ширина карточки описывает визуальную группировку, а не габариты товара или фактическую занятость соседней ячейки.']],
-  changes: [['Что сравниваем', 'Два последних полных обхода одинаковой конфигурации МХ. Для каждой пары МХ и БК суммируется количество и выводятся строки с отличиями.'], ['Формула', 'Разница = «Стало» − «Было». Положительное число — прирост, отрицательное — снижение. При перекладке между МХ возможны две строки с противоположными знаками.'], ['Как использовать', 'Отчёт показывает, какие ячейки изменились. После расширения реестра для сравнения по новой конфигурации понадобятся два полных обхода.']],
+  received: [['Формула', 'По каждому БК суммируем штуки по всему складу в первом и последнем полном обходе за сегодня. Складываем только положительные разницы. Если было 2, а стало 12, прирост равен 10 шт.'], ['Как читать', 'Перекладка между ячейками не меняет общий остаток. Приёмка и списание или отгрузка одного БК между обходами могут частично компенсировать друг друга. Показатель появится после двух сопоставимых полных обходов.']],
+  changes: [['Что сравниваем', 'Первый и последний полные обходы, начатые в выбранный календарный день по МСК. Сравнение доступно при одинаковом списке МХ.'], ['Формула', 'Разница по МХ, БК и НМ = «Стало» − «Было». Перекладка может дать две строки с противоположными знаками.'], ['Как использовать', 'Выбери дату, отфильтруй прирост или снижение, найди нужный товар или магазин и при необходимости выгрузи текущую выборку в CSV.']],
   runs: [['Что показывает', 'Последние запуски с датой МСК, источником, статусом, количеством записанных МХ, числом ошибок и длительностью. Длительность вычисляется от старта до завершения и округляется до минут.'], ['Как читать результат', 'Первая цифра — сколько адресов записано в результат запуска, вторая — сколько запланировано. Ошибочные адреса тоже входят в первую цифру. Для успешного полного обхода проверяй статус, совпадение количества и ноль ошибок.']]
 };
 
