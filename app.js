@@ -210,6 +210,62 @@ function renderSellers() {
   return unlinked;
 }
 
+function renderOverview(cells, totalUnits) {
+  const size = cells.length;
+  const share = Math.round(100 * occupied.size / size);
+  $('overview-cells').textContent = number.format(size);
+  $('overview-units').textContent = number.format(totalUnits);
+  $('overview-free').textContent = number.format(size - occupied.size);
+  $('overview-percent').textContent = number.format(share) + '%';
+  $('overview-ring').style.setProperty('--occupancy', share + '%');
+
+  const zones = $('overview-zones');
+  zones.replaceChildren();
+  for (const [label, isPallet] of [['Паллеты', true], ['Стеллажи', false]]) {
+    const group = cells.filter(({mx}) => pallet(mx) === isPallet);
+    if (!group.length) continue;
+    const row = document.createElement('div');
+    const term = document.createElement('dt');
+    const value = document.createElement('dd');
+    term.textContent = label;
+    value.textContent = number.format(group.filter(({mx}) => occupied.has(mx)).length) +
+      ' из ' + number.format(group.length) + ' МХ';
+    row.append(term, value);
+    zones.append(row);
+  }
+
+  const stores = new Map();
+  let unlinked = 0;
+  for (const [,,, article, quantity] of products) {
+    const [id, name] = sellers[article] || [];
+    if (!id) {
+      unlinked += quantity;
+      continue;
+    }
+    const previous = stores.get(id);
+    stores.set(id, {name: name || id, quantity: (previous?.quantity || 0) + quantity});
+  }
+  $('overview-stores').textContent = number.format(stores.size);
+  const ranking = $('overview-ranking');
+  ranking.replaceChildren();
+  const top = [...stores.values()].sort((a,b) => b.quantity - a.quantity).slice(0,5);
+  for (const {name, quantity} of top) {
+    const row = document.createElement('li');
+    const title = document.createElement('span');
+    const value = document.createElement('strong');
+    const track = document.createElement('div');
+    title.textContent = name;
+    value.textContent = number.format(quantity);
+    track.className = 'ranking-track';
+    track.style.setProperty('--share', (top[0].quantity ? 100 * quantity / top[0].quantity : 0) + '%');
+    row.append(title, value, track);
+    ranking.append(row);
+  }
+  $('overview-unlinked').textContent = stores.size
+    ? 'Без привязки к магазину: ' + number.format(unlinked) + ' шт.'
+    : 'В этом срезе нет товаров с определённым магазином.';
+}
+
 function showStock(data) {
   if (!Array.isArray(data.cells) || !data.cells.length) throw Error('Полного среза склада пока нет.');
   latestRun = data.status;
@@ -223,7 +279,9 @@ function showStock(data) {
   $('total-cells').textContent = number.format(size);
   $('total-busy').textContent = number.format(occupied.size);
   $('total-free').textContent = number.format(size-occupied.size);
-  $('total-units').textContent = number.format(products.reduce((sum,row)=>sum+row[4],0));
+  const totalUnits = products.reduce((sum,row)=>sum+row[4],0);
+  $('total-units').textContent = number.format(totalUnits);
+  renderOverview(warehouseCells, totalUnits);
   $('util').textContent = number.format(Math.round(share))+'%';
   $('meter').style.width = share+'%';
   $('util-label').textContent = number.format(occupied.size)+' занято из '+number.format(size)+' МХ';

@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=adaptive-shelves-1">
+<link rel="stylesheet" href="./style.css?v=dark-overview-1">
 
 </head>
 <body><div class="layout">
 <aside><p class="brand"><span class="brand-mark" aria-hidden="true">П</span>PFC Analitik</p><nav aria-label="Разделы">
-<a href="#stock"><span class="icon" aria-hidden="true">▤</span><span>Остатки</span></a><a href="#map"><span class="icon" aria-hidden="true">▦</span><span>Карта МХ</span></a><a href="#changes"><span class="icon" aria-hidden="true">⇄</span><span>Изменения</span></a><a href="#dashboard"><span class="icon" aria-hidden="true">▥</span><span>Дашборд</span></a><a href="#runs"><span class="icon" aria-hidden="true">≡</span><span>Обходы</span></a>
+<a href="#dashboard"><span class="icon" aria-hidden="true">▥</span><span>Обзор склада</span></a><a href="#stock"><span class="icon" aria-hidden="true">▤</span><span>Остатки</span></a><a href="#map"><span class="icon" aria-hidden="true">▦</span><span>Карта МХ</span></a><a href="#changes"><span class="icon" aria-hidden="true">⇄</span><span>Изменения</span></a><a href="#runs"><span class="icon" aria-hidden="true">≡</span><span>Обходы</span></a>
 </nav><p class="sidebar-foot">Складской мониторинг</p></aside>
 <main>
-<header class="top"><div><h1 id="page-title">Остатки</h1><p class="meta" id="meta">Вход для сотрудников</p></div><div class="top-actions" id="top-actions" hidden><button class="button" id="refresh" type="button">Обновить</button><button class="button primary" id="start" type="button" disabled>Запустить обход</button><button class="button" id="logout" type="button">Выйти</button></div></header>
+<header class="top"><div><h1 id="page-title">Обзор склада</h1><p class="meta" id="meta">Вход для сотрудников</p></div><div class="top-actions" id="top-actions" hidden><button class="button" id="refresh" type="button">Обновить</button><button class="button primary" id="start" type="button" disabled>Запустить обход</button><button class="button" id="logout" type="button">Выйти</button></div></header>
 <form class="panel login" id="login"><h2>Вход в PFC Analitik</h2><label>Email<input type="email" id="email" autocomplete="username" required></label><label>Пароль<input type="password" id="password" autocomplete="current-password" required></label><button class="button primary" type="submit">Войти</button></form>
 <p id="notice" class="notice muted" role="status"></p>
 <div id="workspace" hidden><div class="scan" role="status"><strong id="scan-state">Статус обхода</strong><span id="scan-stats"></span><progress id="progress" max="935" hidden></progress><span class="muted scan-time" id="stamp"></span></div>
@@ -43,19 +43,36 @@
 </section>
 <section id="map" data-page hidden aria-label="Карта МХ"><div class="panel"><div class="section-title"><h2>Адреса хранения</h2></div>
 <div class="filters"><label>Найти МХ<input type="search" id="cell-search" placeholder="Например, 04.01"></label><label>Зона<select id="map-zone"><option value="rack">Стеллажи</option><option value="pallet">Паллеты</option></select></label></div>
-<p class="muted legend"><i></i>Занято · белые ячейки свободны</p><div id="map-grid"></div></div></section>
+<p class="muted legend"><i></i>Зелёные МХ заняты · серые свободны</p><div id="map-grid"></div></div></section>
 <section id="changes" data-page hidden aria-label="Изменения"><div class="panel"><div class="section-title"><h2>Изменения между обходами</h2><span class="muted" id="comparison"></span></div>
 <div class="table"><table><thead><tr><th>МХ</th><th>Товар</th><th>Было</th><th>Стало</th><th>Разница</th></tr></thead><tbody id="changes-body"></tbody></table></div></div></section>
-<section id="dashboard" data-page hidden aria-label="Дашборд"><div class="panel"><div class="section-title"><h2>Занято МХ по дням</h2><span class="muted">Последние 7 дней с полным обходом</span></div><div class="daily-chart" id="occupancy-chart"></div><p id="chart-note" class="chart-note muted"></p></div><div class="panel"><div class="section-title"><h2>Подготовлено к отгрузке</h2><label>Период <select id="shipment-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
+<section id="dashboard" data-page hidden aria-label="Обзор склада">
+<dl class="overview-metrics">
+<div><dt>Проверено МХ</dt><dd id="overview-cells">—</dd></div>
+<div><dt>Товаров на складе</dt><dd id="overview-units">—</dd><small>штук</small></div>
+<div><dt>Свободные МХ</dt><dd id="overview-free">—</dd></div>
+<div><dt>Магазинов в остатках</dt><dd id="overview-stores">—</dd></div>
+</dl>
+<div class="overview-grid">
+<section class="panel overview-shipment" aria-label="Отгрузки"><div class="section-title"><h2>Подготовлено к отгрузке</h2><label>Период <select id="shipment-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
 <p id="shipment-summary" class="shipment-summary" aria-live="polite"></p>
-<div id="shipment-legend" class="shipment-legend" hidden><span>Выбранный период <strong id="shipment-current-range"></strong></span><span>Предыдущий период <strong id="shipment-previous-range"></strong></span></div>
+<div id="shipment-legend" class="shipment-legend" hidden><span>Выбранный <strong id="shipment-current-range"></strong></span><span>Предыдущий <strong id="shipment-previous-range"></strong></span></div>
 <div id="shipment-chart" class="daily-chart"></div>
-<details id="shipment-details" hidden><summary>Данные по дням</summary><table><thead><tr><th>Дата, МСК</th><th>Штук</th><th>Пред. дата</th><th>Штук</th></tr></thead><tbody id="shipment-body"></tbody></table></details></div></section>
+<details id="shipment-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Штук</th><th>Пред. дата</th><th>Штук</th></tr></thead><tbody id="shipment-body"></tbody></table></div></details>
+</section>
+<section class="panel overview-load"><div class="section-title"><h2>Загрузка склада</h2><a href="#map">Карта МХ →</a></div>
+<div class="occupancy-ring" id="overview-ring"><div><strong id="overview-percent">—</strong><span>занято МХ</span></div></div>
+<dl class="zone-metrics" id="overview-zones"></dl>
+</section>
+<section class="panel overview-history"><div class="section-title"><h2>Динамика занятых МХ</h2><span class="muted">До 7 полных срезов</span></div><div class="daily-chart" id="occupancy-chart"></div><p id="chart-note" class="chart-note muted"></p></section>
+<section class="panel overview-ranking"><div class="section-title"><h2>Магазины по остаткам</h2><span class="muted">Штук</span></div><ol id="overview-ranking"></ol><p class="muted" id="overview-unlinked"></p></section>
+</div>
+</section>
 <section id="runs" data-page hidden aria-label="Обходы"><div class="panel"><div class="section-title"><h2>Журнал обходов</h2><span class="muted"></span></div>
 <div class="table"><table><thead><tr><th>Дата и время МСК</th><th>Запуск</th><th>Статус</th><th>Проверено МХ</th><th>Ошибки</th><th>Длительность</th></tr></thead><tbody id="runs-body"></tbody></table></div></div></section>
 </div></main></div>
 <dialog id="detail"><div class="section-title"><h2 id="detail-title"></h2><form method="dialog"><button class="button">Закрыть</button></form></div><div class="table"><table><thead><tr><th>Товар</th><th>БК</th><th>НМ</th><th>Штук</th></tr></thead><tbody id="detail-body"></tbody></table></div></dialog>
-<script src="./config.js"></script><script src="./app.js?v=adaptive-shelves-1"></script>
+<script src="./config.js"></script><script src="./app.js?v=dark-overview-1"></script>
 </body></html>
 
 

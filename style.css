@@ -87,3 +87,60 @@ main:has(#dashboard:not([hidden])){max-width:none}
 .rack-shelf[data-expanded="1"]{grid-template-columns:minmax(0,1fr)}
 .rack-shelf[data-expanded="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
 
+
+:root{color-scheme:dark;--bg:#181b20;--paper:#22262d;--line:#353c46;--text:#f1f5f8;--dim:#a9b5c3;--green:#57dfbe;--soft:#24463f;--sidebar:#20242a;--nav:#bcc8d5}
+body{background:var(--bg)}
+aside{border-right:1px solid var(--line);padding-top:25px}
+.brand-mark{background:#57dfbe;color:#11261f;border-radius:10px}
+nav a:hover{background:#2b343a}
+nav a[aria-current]{background:#263e3a;color:#a6f5e1;box-shadow:inset 3px 0 #57dfbe}
+main{max-width:1760px}
+.button,input,select,#seller-check-submit{background:#252b33;border:1px solid #444d58;border-radius:8px;color:var(--text);padding:8px 11px;min-height:42px}
+.button:hover,#seller-check-submit:hover{background:#313b46}
+.button.primary{background:#57dfbe;color:#10261f;border-color:#57dfbe}
+.button.primary:hover{background:#8ff0d8}
+:focus-visible{outline:2px solid #84f0d7!important;outline-offset:3px}
+.scan,.panel,.stats{border-color:var(--line);border-radius:13px}
+th{background:#2b323b;color:#c0ccd8}
+td{color:var(--text)}
+tbody tr:hover{background:#29313a}
+.cell{background:#2c333d;border-color:#485461}
+.cell.occupied{background:#24483e;border-color:#3a7768;color:#d4fcf0}
+.meter{background:#363e4a}
+dialog{background:var(--paper);color:var(--text);border-color:#556172}
+#seller-check-result dt{color:var(--dim)}
+.daily-chart svg{color:#b4c0ce}
+.daily-chart .chart-value{fill:#ccf7e9}
+.chart-grid{stroke:#3e4754}
+.chart-axis{stroke:#758496}
+.chart-bar{fill:#48c9a8}
+.chart-bar-previous{fill:#6387c5}
+.chart-trend{stroke:#f5be7f}
+.chart-hit:hover,.chart-hit:focus-visible{fill:#8ee9d3;fill-opacity:.12;stroke:#8ee9d3}
+.chart-tooltip{background:#101820;border:1px solid #566575}
+.shipment-legend span::before{background:#48c9a8}
+.shipment-legend span+span::before{background:#6387c5}
+.shipment-summary{background:#2a323a;color:#e5edf6}
+.overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.overview-metrics>div{background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:14px 17px}
+.overview-metrics dt,.overview-metrics small{font-size:.84rem;color:var(--dim)}
+.overview-metrics dd{display:inline-block;margin:4px 8px 0 0;font-weight:720;font-size:clamp(1.55rem,3vw,2.25rem);line-height:1.2;font-variant-numeric:tabular-nums}
+.overview-metrics>div:nth-child(3) dd{color:var(--green)}
+.overview-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(270px,1fr);gap:14px;align-items:start}
+#dashboard .overview-grid>.panel{min-width:0;margin:0;padding:clamp(14px,1.8vw,22px)}
+.overview-grid .section-title a{font-size:.84rem;color:var(--green)}
+.occupancy-ring{--occupancy:0%;display:grid;place-items:center;width:min(180px,68%);aspect-ratio:1;margin:22px auto;background:conic-gradient(#57dfbe var(--occupancy),#3b4450 0);border-radius:50%;padding:12px}
+.occupancy-ring>div{width:100%;height:100%;display:grid;align-content:center;justify-items:center;border-radius:50%;background:var(--paper)}
+.occupancy-ring strong{font-size:clamp(1.7rem,4vw,2.7rem);line-height:1;font-variant-numeric:tabular-nums}
+.occupancy-ring span{font-size:.82rem;color:var(--dim);margin-top:5px}
+.zone-metrics{margin:0}
+.zone-metrics div{display:flex;justify-content:space-between;gap:8px;font-size:.86rem;padding:9px 0;border-top:1px solid var(--line)}
+.zone-metrics dt{color:var(--dim)}.zone-metrics dd{margin:0;font-variant-numeric:tabular-nums}
+#overview-ranking{list-style:none;padding:0;margin:0;display:grid;gap:11px}
+#overview-ranking li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 9px;font-size:.89rem}
+#overview-ranking li span{overflow-wrap:anywhere}
+.ranking-track{grid-column:1/-1;background:#353f4c;border-radius:8px;height:4px;overflow:hidden}
+.ranking-track::before{content:'';display:block;width:var(--share);height:100%;background:#57dfbe;border-radius:inherit}
+#overview-unlinked{margin-top:12px;font-size:.82rem}
+@media(max-width:960px){.overview-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:740px){aside{padding:11px 15px;border-right:0}nav{background:#22262d;border-color:var(--line)}.overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
