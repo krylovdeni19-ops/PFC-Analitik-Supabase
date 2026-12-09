@@ -136,9 +136,9 @@ dialog{background:var(--paper);color:var(--text);border-color:#556172}
 .zone-metrics{margin:0}
 .zone-metrics div{display:flex;justify-content:space-between;gap:8px;font-size:.86rem;padding:9px 0;border-top:1px solid var(--line)}
 .zone-metrics dt{color:var(--dim)}.zone-metrics dd{margin:0;font-variant-numeric:tabular-nums}
-#overview-ranking{list-style:none;padding:0;margin:0;display:grid;gap:11px}
-#overview-ranking li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 9px;font-size:.89rem}
-#overview-ranking li span{overflow-wrap:anywhere}
+.ranking-list{list-style:none;padding:0;margin:0;display:grid;gap:11px}
+.ranking-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 9px;font-size:.89rem}
+.ranking-list li span{overflow-wrap:anywhere}
 .ranking-track{grid-column:1/-1;background:#353f4c;border-radius:8px;height:4px;overflow:hidden}
 .ranking-track::before{content:'';display:block;width:var(--share);height:100%;background:#57dfbe;border-radius:inherit}
 #overview-unlinked{margin-top:12px;font-size:.82rem}
@@ -156,3 +156,8 @@ dialog{background:var(--paper);color:var(--text);border-color:#556172}
 .storage-legend li::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#42bc9a;margin-right:6px}
 .storage-legend li:nth-child(2)::before{background:#e0ad54}
 .storage-legend li:nth-child(3)::before{background:#ea7881}
+
+.store-rankings .section-title .button{font-size:.8rem;min-height:34px;padding:4px 8px}
+.ranking-period,.ranking-note,#ranking-context{font-size:.84rem;margin-block:8px}
+#ranking-dialog{width:min(94vw,730px);max-height:85dvh}
+#ranking-dialog td:nth-child(2){white-space:normal;overflow-wrap:anywhere}

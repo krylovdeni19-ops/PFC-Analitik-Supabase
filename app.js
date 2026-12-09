@@ -225,6 +225,57 @@ function renderStorageCapacity(totalUnits) {
   scale.setAttribute('aria-label', 'Заполнено ' + storagePercent.format(ratio) + ' от вместимости');
 }
 
+let stockRanking = [];
+let consumptionReport = null;
+
+function drawRanking(id, entries) {
+  const ranking = $(id);
+  ranking.replaceChildren();
+  for (const {name, quantity} of entries.slice(0,5)) {
+    const row = document.createElement('li');
+    const title = document.createElement('span');
+    const value = document.createElement('strong');
+    const track = document.createElement('div');
+    title.textContent = name;
+    value.textContent = number.format(quantity);
+    track.className = 'ranking-track';
+    track.style.setProperty('--share', (entries[0].quantity ? 100 * quantity / entries[0].quantity : 0) + '%');
+    row.append(title, value, track);
+    ranking.append(row);
+  }
+}
+
+function showConsumption(report) {
+  consumptionReport = report;
+  const comparable = report?.intervals > 0;
+  $('consumption-ranking-open').disabled = !report?.stores.length;
+  $('consumption-period').textContent = comparable
+    ? shortDay(report.from) + '–' + shortDay(report.to) + ' МСК · сравнений: ' + report.intervals
+    : '';
+  const positive = comparable ? report.stores.filter(row => row.quantity > 0) : [];
+  drawRanking('consumption-ranking',positive);
+  $('consumption-note').textContent = !report ? 'Статистика расхода недоступна.'
+    : !comparable ? 'Нужны полные обходы одной конфигурации за два разных дня.'
+    : (positive.length ? '' : 'У известных магазинов расход не зафиксирован. ') +
+       'Расход оценивается по снижению остатков. Без магазина: ' + number.format(report.unlinked) + ' шт.';
+}
+
+function openRanking(consumption) {
+  const rows = consumption ? consumptionReport?.stores : stockRanking;
+  if (!rows?.length) return;
+  $('ranking-title').textContent = consumption ? 'Все магазины по расходу' : 'Все магазины по остаткам';
+  $('ranking-context').textContent = consumption
+    ? $('consumption-period').textContent + '. ' + $('consumption-note').textContent
+    : $('overview-unlinked').textContent;
+  $('ranking-units').textContent = consumption ? 'Расход, шт.' : 'Остаток, шт.';
+  const tbody = $('ranking-body');
+  tbody.replaceChildren();
+  rows.forEach(({name, quantity},index) => addRow(tbody,[index+1,name,number.format(quantity)]));
+  $('ranking-dialog').showModal();
+}
+$('stock-ranking-open').onclick = () => openRanking(false);
+$('consumption-ranking-open').onclick = () => openRanking(true);
+
 function renderOverview(cells, totalUnits) {
   renderStorageCapacity(totalUnits);
   const size = cells.length;
@@ -262,21 +313,9 @@ function renderOverview(cells, totalUnits) {
     stores.set(id, {name: name || id, quantity: (previous?.quantity || 0) + quantity});
   }
   $('overview-stores').textContent = number.format(stores.size);
-  const ranking = $('overview-ranking');
-  ranking.replaceChildren();
-  const top = [...stores.values()].sort((a,b) => b.quantity - a.quantity).slice(0,5);
-  for (const {name, quantity} of top) {
-    const row = document.createElement('li');
-    const title = document.createElement('span');
-    const value = document.createElement('strong');
-    const track = document.createElement('div');
-    title.textContent = name;
-    value.textContent = number.format(quantity);
-    track.className = 'ranking-track';
-    track.style.setProperty('--share', (top[0].quantity ? 100 * quantity / top[0].quantity : 0) + '%');
-    row.append(title, value, track);
-    ranking.append(row);
-  }
+  stockRanking = [...stores.values()].sort((a,b) => b.quantity - a.quantity || a.name.localeCompare(b.name,'ru'));
+  drawRanking('overview-ranking',stockRanking);
+  $('stock-ranking-open').disabled = !stockRanking.length;
   $('overview-unlinked').textContent = stores.size
     ? 'Без привязки к магазину: ' + number.format(unlinked) + ' шт.'
     : 'В этом срезе нет товаров с определённым магазином.';
@@ -492,12 +531,13 @@ async function refresh(reportError=true) {
   if (refreshing) return refreshing;
   const session = token;
   $('refresh').disabled = true;
-  refreshing = Promise.allSettled([rpc('read_pfc_stock',session),rpc('pfc_analitik_history',session),rpc('pfc_sellers',session),rpc('pfc_shipment_history',session)])
-    .then(([stock,history,directory,shipments])=>{
+  refreshing = Promise.allSettled([rpc('read_pfc_stock',session),rpc('pfc_analitik_history',session),rpc('pfc_sellers',session),rpc('pfc_shipment_history',session),rpc('pfc_store_consumption',session)])
+    .then(([stock,history,directory,shipments,consumption])=>{
       if (token !== session) return;
       if (stock.status === 'rejected') throw stock.reason;
       shipmentRows = shipments.status === 'fulfilled' ? shipments.value : null;
       renderShipments();
+      showConsumption(consumption.status === 'fulfilled' ? consumption.value : null);
       if (directory.status === 'fulfilled') sellers = directory.value;
       renderHistoryShops();
       showStock(stock.value);
@@ -624,6 +664,12 @@ $('seller-check-form').onsubmit = async event => {
 };
 
 function signOut(message='') {
+  $('ranking-dialog').close();
+  $('ranking-body').replaceChildren();
+  stockRanking = [];
+  drawRanking('overview-ranking',stockRanking);
+  $('stock-ranking-open').disabled = true;
+  showConsumption(null);
   renderStorageCapacity(undefined);
   sellerCheck = null;
   $('seller-check-form').reset();
