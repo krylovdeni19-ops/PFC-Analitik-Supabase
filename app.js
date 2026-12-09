@@ -797,7 +797,7 @@ function renderClosedDayReceipts(rows) {
   // The RPC returns consecutive Moscow dates in ascending order, including today.
   const yesterday = rows.at(-2);
   const known = yesterday?.received != null;
-  $('received-today').textContent = known ? number.format(yesterday.received) + ' шт.' : '—';
+  $('received-today').textContent = known ? number.format(yesterday.received) : '—';
   $('received-note').textContent = yesterday
     ? shortDay(yesterday.day) + ' МСК · ' + (known ? 'по транзакциям WB' : 'нет данных')
     : 'Нет данных за вчера';
