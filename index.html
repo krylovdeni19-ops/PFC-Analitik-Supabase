@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=store-rankings-1">
+<link rel="stylesheet" href="./style.css?v=dashboard-help-1">
 
 </head>
 <body><div class="layout">
@@ -17,13 +17,13 @@
 <div id="workspace" hidden><div class="scan" role="status"><strong id="scan-state">Статус обхода</strong><span id="scan-stats"></span><progress id="progress" max="935" hidden></progress><span class="muted scan-time" id="stamp"></span></div>
 
 <section id="stock" data-page aria-label="Остатки">
-<dl class="stats"><div><dt>Проверено МХ</dt><dd id="total-cells">—</dd></div><div><dt>Занято</dt><dd id="total-busy">—</dd></div><div><dt>Свободно</dt><dd id="total-free">—</dd></div><div><dt>Товаров, шт.</dt><dd id="total-units">—</dd></div></dl>
-<div class="columns"><div class="panel"><div class="section-title"><h2>Товары по ячейкам</h2><button class="button" id="export" type="button">Скачать CSV</button></div>
+<dl class="stats"><div><dt data-help="checked">Проверено МХ</dt><dd id="total-cells">—</dd></div><div><dt data-help="busy">Занято</dt><dd id="total-busy">—</dd></div><div><dt data-help="free">Свободно</dt><dd id="total-free">—</dd></div><div><dt data-help="units">Товаров, шт.</dt><dd id="total-units">—</dd></div></dl>
+<div class="columns"><div class="panel"><div class="section-title"><h2 data-help="stock">Товары по ячейкам</h2><button class="button" id="export" type="button">Скачать CSV</button></div>
 <div class="filters"><label>Поиск по МХ, БК, НМ или товару<input id="search" type="search" placeholder="Например, 04.01.01"></label><label>Зона<select id="zone"><option value="">Весь склад</option><option value="pallet">Паллеты</option><option value="rack">Стеллажи</option></select></label><label>Магазин WB<select id="seller"><option value="">Все магазины</option></select></label></div>
 <div class="table"><table><thead><tr><th>МХ</th><th>Товар</th><th class="stock-code">БК и НМ</th><th class="amount">Штук</th></tr></thead><tbody id="stock-body"></tbody></table></div><p class="muted table-note" id="row-count"></p><p class="muted table-note" id="seller-status" role="status"></p></div>
 <div class="stack">
 <section class="panel store-history" aria-label="Статистика магазина">
-<h2>Статистика магазина</h2>
+<h2 data-help="storeReport">Статистика магазина</h2>
 <div class="filters">
 <label>Магазин WB<select id="history-shop"><option value="">Выбери магазин</option></select></label>
 <label>Период<select id="history-days"><option value="1">1 сутки</option><option value="3">3 дня</option><option value="7" selected>7 дней</option></select></label>
@@ -31,61 +31,65 @@
 </div>
 <p class="muted" id="history-message" role="status"></p>
 </section>
-<section class="panel" aria-label="Реквизиты магазина"><h2>Реквизиты магазина WB</h2>
+<section class="panel" aria-label="Реквизиты магазина"><h2 data-help="seller">Реквизиты магазина WB</h2>
 <form id="seller-check-form" class="seller-check-form">
 <label>НМ товара <input id="seller-check-article" inputmode="numeric" pattern="[1-9][0-9]{0,15}" required placeholder="Артикул WB"></label>
 <button id="seller-check-submit" type="submit">Проверить магазин</button>
 </form>
 <p id="seller-check-status" class="muted" role="status"></p><dl id="seller-check-result" hidden></dl></section>
-<section class="panel" aria-label="Загрузка склада"><h2>Загрузка склада</h2><strong class="util" id="util">—</strong><div class="meter" aria-hidden="true"><span id="meter"></span></div><p class="muted" id="util-label"></p><a href="#map">Открыть карту →</a></section>
-<section class="panel" aria-label="Расписание"><h2>Расписание обходов</h2><p id="schedule"></p><a href="#runs">Журнал обходов →</a></section>
+<section class="panel" aria-label="Загрузка склада"><h2 data-help="load">Загрузка склада</h2><strong class="util" id="util">—</strong><div class="meter" aria-hidden="true"><span id="meter"></span></div><p class="muted" id="util-label"></p><a href="#map">Открыть карту →</a></section>
+<section class="panel" aria-label="Расписание"><h2 data-help="schedule">Расписание обходов</h2><p id="schedule"></p><a href="#runs">Журнал обходов →</a></section>
 </div></div>
 </section>
-<section id="map" data-page hidden aria-label="Карта МХ"><div class="panel"><div class="section-title"><h2>Адреса хранения</h2></div>
+<section id="map" data-page hidden aria-label="Карта МХ"><div class="panel"><div class="section-title"><h2 data-help="map">Адреса хранения</h2></div>
 <div class="filters"><label>Найти МХ<input type="search" id="cell-search" placeholder="Например, 04.01"></label><label>Зона<select id="map-zone"><option value="rack">Стеллажи</option><option value="pallet">Паллеты</option></select></label></div>
 <p class="muted legend"><i></i>Зелёные МХ заняты · серые свободны</p><div id="map-grid"></div></div></section>
-<section id="changes" data-page hidden aria-label="Изменения"><div class="panel"><div class="section-title"><h2>Изменения между обходами</h2><span class="muted" id="comparison"></span></div>
+<section id="changes" data-page hidden aria-label="Изменения"><div class="panel"><div class="section-title"><h2 data-help="changes">Изменения между обходами</h2><span class="muted" id="comparison"></span></div>
 <div class="table"><table><thead><tr><th>МХ</th><th>Товар</th><th>Было</th><th>Стало</th><th>Разница</th></tr></thead><tbody id="changes-body"></tbody></table></div></div></section>
 <section id="dashboard" data-page hidden aria-label="Обзор склада">
 <dl class="overview-metrics">
-<div><dt>Проверено МХ</dt><dd id="overview-cells">—</dd></div>
-<div><dt>Товаров на складе</dt><dd id="overview-units">—</dd><small>штук</small></div>
-<div><dt>Свободные МХ</dt><dd id="overview-free">—</dd></div>
-<div><dt>Магазинов в остатках</dt><dd id="overview-stores">—</dd></div>
+<div><dt data-help="checked">Проверено МХ</dt><dd id="overview-cells">—</dd></div>
+<div><dt data-help="units">Товаров на складе</dt><dd id="overview-units">—</dd><small>штук</small></div>
+<div><dt data-help="free">Свободные МХ</dt><dd id="overview-free">—</dd></div>
+<div><dt data-help="stores">Магазинов в остатках</dt><dd id="overview-stores">—</dd></div>
 </dl>
 <div class="overview-grid">
-<section class="panel overview-shipment" aria-label="Отгрузки"><div class="section-title"><h2>Подготовлено к отгрузке</h2><label>Период <select id="shipment-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
+<section class="panel overview-shipment" aria-label="Отгрузки"><div class="section-title"><h2 data-help="shipments">Подготовлено к отгрузке</h2><label>Период <select id="shipment-period"><option value="7">7 дней</option><option value="30">30 дней</option></select></label></div>
 <p id="shipment-summary" class="shipment-summary" aria-live="polite"></p>
 <div id="shipment-legend" class="shipment-legend" hidden><span>Выбранный <strong id="shipment-current-range"></strong></span><span>Предыдущий <strong id="shipment-previous-range"></strong></span></div>
 <div id="shipment-chart" class="daily-chart"></div>
 <details id="shipment-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Штук</th><th>Пред. дата</th><th>Штук</th></tr></thead><tbody id="shipment-body"></tbody></table></div></details>
 </section>
 <div class="overview-side">
-<section class="panel overview-load"><div class="section-title"><h2>Загрузка склада</h2><a href="#map">Карта МХ →</a></div>
+<section class="panel overview-load"><div class="section-title"><h2 data-help="load">Загрузка склада</h2><a href="#map">Карта МХ →</a></div>
 <div class="occupancy-ring" id="overview-ring"><div><strong id="overview-percent">—</strong><span>занято МХ</span></div></div>
 <dl class="zone-metrics" id="overview-zones"></dl>
 </section>
 <section class="panel storage-capacity" aria-labelledby="storage-title">
-<div class="section-title"><h2 id="storage-title">Хранение на ПФЦ</h2><strong id="storage-percent">—</strong></div>
+<div class="section-title"><h2 id="storage-title" data-help="capacity">Хранение на ПФЦ</h2><strong id="storage-percent">—</strong></div>
 <dl class="storage-values"><div><dt>Заполнено по обходу</dt><dd id="storage-used">—</dd></div><div><dt>Вместимость</dt><dd>195 000 ШК</dd></div></dl>
 <div class="storage-scale" role="img" aria-label="Шкала заполнения" id="storage-scale" hidden><span></span></div>
 <ul class="storage-legend"><li>До 70%</li><li>70–100%</li><li>100% и выше</li></ul>
 </section>
 </div>
-<section class="panel overview-history"><div class="section-title"><h2>Динамика занятых МХ</h2><span class="muted">До 7 полных срезов</span></div><div class="daily-chart" id="occupancy-chart"></div><p id="chart-note" class="chart-note muted"></p></section>
+<section class="panel overview-history"><div class="section-title"><h2 data-help="trend">Динамика занятых МХ</h2><span class="muted">До 7 полных срезов</span></div><div class="daily-chart" id="occupancy-chart"></div><p id="chart-note" class="chart-note muted"></p></section>
 <div class="overview-side store-rankings">
-<section class="panel overview-ranking"><div class="section-title"><h2>Магазины по остаткам</h2><button class="button" type="button" id="stock-ranking-open" disabled>Все магазины</button></div><ol class="ranking-list" id="overview-ranking"></ol><p class="muted" id="overview-unlinked"></p></section>
-<section class="panel overview-ranking"><div class="section-title"><h2>Магазины по расходу</h2><button class="button" type="button" id="consumption-ranking-open" disabled>Все магазины</button></div><p class="muted ranking-period" id="consumption-period"></p><ol class="ranking-list" id="consumption-ranking"></ol><p class="muted ranking-note" id="consumption-note"></p></section>
+<section class="panel overview-ranking"><div class="section-title"><h2 data-help="stockRank">Магазины по остаткам</h2><button class="button" type="button" id="stock-ranking-open" disabled>Все магазины</button></div><ol class="ranking-list" id="overview-ranking"></ol><p class="muted" id="overview-unlinked"></p></section>
+<section class="panel overview-ranking"><div class="section-title"><h2 data-help="consumption">Магазины по расходу</h2><button class="button" type="button" id="consumption-ranking-open" disabled>Все магазины</button></div><p class="muted ranking-period" id="consumption-period"></p><ol class="ranking-list" id="consumption-ranking"></ol><p class="muted ranking-note" id="consumption-note"></p></section>
 </div>
 </div>
 </section>
-<section id="runs" data-page hidden aria-label="Обходы"><div class="panel"><div class="section-title"><h2>Журнал обходов</h2><span class="muted"></span></div>
+<section id="runs" data-page hidden aria-label="Обходы"><div class="panel"><div class="section-title"><h2 data-help="runs">Журнал обходов</h2><span class="muted"></span></div>
 <div class="table"><table><thead><tr><th>Дата и время МСК</th><th>Запуск</th><th>Статус</th><th>Проверено МХ</th><th>Ошибки</th><th>Длительность</th></tr></thead><tbody id="runs-body"></tbody></table></div></div></section>
 </div></main></div>
 <dialog id="detail"><div class="section-title"><h2 id="detail-title"></h2><form method="dialog"><button class="button">Закрыть</button></form></div><div class="table"><table><thead><tr><th>Товар</th><th>БК</th><th>НМ</th><th>Штук</th></tr></thead><tbody id="detail-body"></tbody></table></div></dialog>
 <dialog id="ranking-dialog" aria-labelledby="ranking-title"><div class="section-title"><h2 id="ranking-title"></h2><form method="dialog"><button class="button">Закрыть</button></form></div>
 <p id="ranking-context" class="muted"></p><div class="table"><table><thead><tr><th>Место</th><th>Магазин WB</th><th id="ranking-units">Штук</th></tr></thead><tbody id="ranking-body"></tbody></table></div></dialog>
-<script src="./config.js"></script><script src="./app.js?v=store-rankings-1"></script>
+<dialog id="method-dialog" aria-labelledby="method-title">
+<div class="section-title"><h2 id="method-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
+<div id="method-body"></div>
+</dialog>
+<script src="./config.js"></script><script src="./app.js?v=dashboard-help-1"></script>
 </body></html>
 
 
