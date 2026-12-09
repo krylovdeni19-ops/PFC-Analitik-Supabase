@@ -212,3 +212,5 @@ dialog{background:var(--paper);color:var(--text);border-color:#556172}
 .movement-readout dt,.movement-readout p{font-size:.81rem;color:var(--dim)}
 .movement-readout dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
 #movement-details summary{cursor:pointer;padding-block:6px}
+.movement-zero{stroke:#778697}
+.movement-bar.movement-negative{fill:#ef8794}

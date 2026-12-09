@@ -458,14 +458,8 @@ async function refreshDailyChanges() {
   const day = changesDate.value;
   const sequence = ++reportSequence;
   const get = target_day => request('/rest/v1/rpc/pfc_daily_changes',{target_day},session);
-  const current = get(today);
-  const [daily, picked] = await Promise.allSettled([current, day === today ? current : get(day)]);
+  const [picked] = await Promise.allSettled([get(day)]);
   if (token !== session || sequence !== reportSequence) return;
-  const data = daily.status === 'fulfilled' ? daily.value : null;
-  $('received-today').textContent = data?.comparable ? number.format(data.received)+' шт.' : '—';
-  $('received-note').textContent = data?.comparable
-    ? [data.before,data.after].map(stamp => msk.format(new Date(stamp)).split(', ').at(-1)).join(' → ')+' МСК'
-    : data ? 'Нужны два сопоставимых среза' : 'Данные недоступны';
   selectedChanges = picked.status === 'fulfilled' ? picked.value : null;
   $('comparison').textContent = selectedChanges?.comparable
     ? dateTime(selectedChanges.before)+' → '+dateTime(selectedChanges.after)+' МСК'
@@ -689,16 +683,25 @@ const movementChart = $('movement-chart');
 const movementValue = (value, units = '') =>
   value == null ? 'Нет данных' : number.format(value) + (units ? ' ' + units : '');
 
+const signedMovement = value => value == null ? 'Нет данных' : (value > 0 ? '+' : '') + number.format(value) + ' шт.';
+const changedCoverage = row => row?.previous_planned != null && row?.planned != null && row.previous_planned !== row.planned;
+const movementCoverage = row => changedCoverage(row)
+  ? 'Охват МХ изменился: ' + number.format(row.previous_planned) + ' → ' + number.format(row.planned)
+  : '';
+
 function selectMovementDay(row) {
   movementSelected = row.day;
   $('movement-readout').hidden = false;
   $('movement-date').textContent = shortDay(row.day) + ' · МСК';
-  $('movement-received').textContent = movementValue(row.received,'шт.');
+  $('movement-received').textContent = signedMovement(row.received);
   $('movement-stock').textContent = movementValue(row.stock,'шт.');
   $('movement-occupied').textContent = movementValue(row.occupied,'МХ');
-  $('movement-estimate').textContent = 'Прирост по обходам: ' + movementValue(row.estimated_increase,'шт.');
+  $('movement-estimate').textContent = row.received == null
+    ? 'Для разницы нужны полные срезы за выбранную дату и предыдущий календарный день.'
+    : number.format(row.stock) + ' − ' + number.format(row.previous_stock) + ' = ' + signedMovement(row.received) +
+      (changedCoverage(row) ? ' · ' + movementCoverage(row) : '');
   $('movement-scan-time').textContent = row.last_start
-    ? 'Обходы: ' + dateTime(row.first_start) + ' → ' + dateTime(row.last_start)
+    ? 'Обходы: ' + dateTime(row.previous_start) + ' → ' + dateTime(row.last_start)
     : 'В этот день нет полного обхода.';
   for (const mark of movementChart.querySelectorAll('[data-day]')) {
     mark.setAttribute('aria-pressed',String(mark.dataset.day === movementSelected));
@@ -719,7 +722,10 @@ function paintMovement() {
     const power = 10 ** Math.floor(Math.log10(Math.max(1,raw)));
     return ([1,2,5,10].find(n => n*power >= raw) || 10)*power*4;
   };
-  const maxUnits = maxAxis(movementRows.flatMap(row => [row.stock ?? 0,row.received ?? 0]));
+  const maxUnits = maxAxis(movementRows.flatMap(row => [row.stock ?? 0,Math.abs(row.received ?? 0)]));
+  const step = maxUnits / 4;
+  const minUnits = step * Math.floor(Math.min(0,...movementRows.map(row => row.received ?? 0)) / step);
+  const yUnits = value => bottom - (bottom-top)*(value-minUnits)/(maxUnits-minUnits);
   const maxCells = maxAxis(movementRows.map(row => row.occupied ?? 0));
   const y = (value,max) => bottom - (bottom-top)*value/max;
   const ns = 'http://www.w3.org/2000/svg';
@@ -734,42 +740,45 @@ function paintMovement() {
     svg.append(el);
     return el;
   }
+  for (let value=minUnits;value<=maxUnits;value+=step) {
+    const level = yUnits(value);
+    mark('line',{x1:left,x2:right,y1:level,y2:level,class:value===0 ? 'movement-zero' : 'movement-grid'});
+    mark('text',{x:left-8,y:level+4,'text-anchor':'end'},number.format(value));
+  }
   for (let i=0;i<=4;i++) {
-    const level = bottom - (bottom-top)*i/4;
-    mark('line',{x1:left,x2:right,y1:level,y2:level,class:'movement-grid'});
-    mark('text',{x:left-8,y:level+4,'text-anchor':'end'},number.format(maxUnits*i/4));
-    mark('text',{x:right+8,y:level+4,class:'movement-mx-label'},number.format(maxCells*i/4));
+    mark('text',{x:right+8,y:y(maxCells*i/4,maxCells)+4,class:'movement-mx-label'},number.format(maxCells*i/4));
   }
   mark('text',{x:left,y:15},'Штук');
   mark('text',{x:right,y:15,'text-anchor':'end',class:'movement-mx-label'},'МХ');
   const barWidth = Math.min(42,slot*.62);
   movementRows.forEach((row,i) => {
     if (row.received != null) {
-      const barY = y(row.received,maxUnits);
-      mark('rect',{x:x(i)-barWidth/2,y:barY,width:barWidth,height:bottom-barY,rx:2,class:'movement-bar'});
+      const barY = yUnits(row.received), zero = yUnits(0);
+      mark('rect',{x:x(i)-barWidth/2,y:Math.min(barY,zero),width:barWidth,height:Math.abs(zero-barY),
+        rx:2,class:row.received<0 ? 'movement-bar movement-negative' : 'movement-bar'});
     }
     const labelStep = Math.max(1,Math.ceil(38/slot));
     if (i===movementRows.length-1 || (i%labelStep===0 && movementRows.length-1-i>=labelStep)) {
       mark('text',{x:x(i),y:bottom+21,'text-anchor':'middle'},shortDay(row.day));
     }
   });
-  for (const [key,max] of [['stock',maxUnits],['occupied',maxCells]]) {
+  for (const [key,position] of [['stock',yUnits],['occupied',value => y(value,maxCells)]]) {
     let path = '', next = 'M';
     movementRows.forEach((row,i) => {
       if (row[key] == null) {next = 'M'; return;}
-      path += next+x(i)+' '+y(row[key],max)+' ';
+      path += next+x(i)+' '+position(row[key])+' ';
       next = 'L';
     });
     mark('path',{d:path,class:'movement-line movement-'+key});
     movementRows.forEach((row,i) => {
-      if (row[key] != null) mark('circle',{cx:x(i),cy:y(row[key],max),r:3,class:'movement-dot movement-'+key});
+      if (row[key] != null) mark('circle',{cx:x(i),cy:position(row[key]),r:3,class:'movement-dot movement-'+key});
     });
   }
   movementRows.forEach((row,i) => {
     const hit = mark('rect',{x:left+slot*i,y:top,width:slot,height:bottom-top,
       class:'movement-hit',tabindex:0,role:'button','data-day':row.day,
       'aria-pressed':String(row.day===movementSelected),
-      'aria-label':shortDay(row.day)+'. Приёмка WB: '+movementValue(row.received,'шт.')+
+      'aria-label':shortDay(row.day)+'. Принято и разложено: '+signedMovement(row.received)+
         '. Остаток: '+movementValue(row.stock,'шт.')+'. Занято: '+movementValue(row.occupied,'МХ')});
     hit.addEventListener('pointerenter',event => { if (event.pointerType === 'mouse') selectMovementDay(row); });
     hit.addEventListener('click',() => selectMovementDay(row));
@@ -800,11 +809,17 @@ async function refreshMovement() {
     paintMovement();
     $('movement-readout').hidden = true;
     $('movement-details').hidden = true;
+    $('received-today').textContent = '—';
+    $('received-note').textContent = 'Данные недоступны';
     status.textContent = 'Не удалось загрузить данные. Нажми «Обновить».';
     return;
   }
   if (session !== token || seq !== movementSequence) return;
   movementRows = rows;
+  const todayRow = rows.find(row => row.day === todayMsk());
+  $('received-today').textContent = todayRow?.received == null ? '—' : signedMovement(todayRow.received);
+  $('received-note').textContent = movementCoverage(todayRow) ||
+    (todayRow?.received == null ? 'Нужны полные обходы за вчера и сегодня' : 'По последним полным обходам');
   const last = rows.findLast(row => row.stock != null || row.received != null);
   const selected = rows.find(row => row.day === movementSelected && (row.stock != null || row.received != null)) || last;
   $('movement-details').hidden = !last;
@@ -812,8 +827,8 @@ async function refreshMovement() {
   status.textContent = last ? '' : 'За выбранный период нет полных обходов.';
   const tbody = $('movement-body');
   tbody.replaceChildren();
-  for (const row of rows) addRow(tbody,[shortDay(row.day),movementValue(row.received),movementValue(row.estimated_increase),movementValue(row.stock),
-    movementValue(row.occupied),dateTime(row.first_start),dateTime(row.last_start)]);
+  for (const row of rows) addRow(tbody,[shortDay(row.day),signedMovement(row.received),movementValue(row.previous_stock),movementValue(row.stock),
+    movementValue(row.occupied),dateTime(row.previous_start),dateTime(row.last_start),movementCoverage(row)||'—']);
   if (selected) selectMovementDay(selected);
   paintMovement();
 }
@@ -1181,10 +1196,10 @@ if (stored) connect(stored).catch(error=>note(error.message));
 
 const dashboardMethods = {
   movement: [
-    ['Что показывает', 'По московским датам за 7 или 30 дней: фактическую приёмку из транзакций WB, остаток в штуках и количество занятых МХ. Штуки читаются по левой оси, адреса — по правой.'],
-    ['Приёмка WB и прирост', 'На графике показаны записанные итоги операции «Приемка Товара от Продавца» из WB. Если итог за дату не внесён, столбца нет. Прирост по обходам — отдельная оценка: сумма положительных изменений остатков по БК между первым и последним полными срезами.'],
-    ['Как считаются остальные показатели', 'Остаток — сумма штук в последнем полном обходе дня. Занятые МХ — адреса с товаром в том же обходе. Дата определяется по времени старта обхода.'],
-    ['Если данные пропущены', 'При одном полном обходе видны остаток и занятые МХ. Для прироста нужны два полных обхода с одинаковым набором адресов. Приёмка WB доступна за даты с внесённым итогом, независимо от количества обходов. Нажми на дату или раскрой таблицу, чтобы увидеть значения и время срезов.']
+    ['Что показывает', 'Принято и разложено, общий остаток и занятые МХ по датам МСК. Штуки — по левой оси, адреса — по правой.'],
+    ['Формула', 'Общий остаток последнего полного обхода за дату минус общий остаток последнего полного обхода предыдущего календарного дня. Пример: 19 996 − 12 210 = 7 786 шт. Отрицательная разница означает снижение остатка.'],
+    ['Охват и пропуски', 'Расчёт использует оба полных среза. Если количество МХ изменилось, это отмечено рядом с результатом. Если срез за одну из двух дат отсутствует, разница не выводится. Дата берётся по времени начала обхода.'],
+    ['Как использовать', 'Нажми на дату, чтобы увидеть исходные значения и время срезов. В расчёт изменения попадает всё движение между обходами, включая отгрузки.']
   ],
   shipments: [
     ['Что показывает', 'Количество штук по операциям WB «Подготовка к отгрузке» для этого ПФЦ. Данные записываются в журнал отгрузок Supabase по московской дате. Штатный сбор выполняется в начале вечернего обхода в 23:00 МСК. Возможна ручная корректировка итогов.'],
@@ -1232,7 +1247,7 @@ const dashboardMethods = {
   seller: [['Как работает', 'Введите НМ товара. Запрос отправляется серверному обработчику, который пытается найти продавца в WB и показать доступные реквизиты.'], ['Что может повлиять', 'Если WB ограничивает доступ или не публикует часть реквизитов, эти данные могут быть недоступны. «Магазин не определён» в остатках означает, что связи с НМ пока нет в справочнике.']],
   schedule: [['Что показывает', 'Настроенные часы запуска автоматических обходов по МСК. Историю фактических запусков и результат смотри в «Журнале обходов».'], ['Ручной запуск', 'Кнопка «Запустить обход» отправляет отдельный запрос на сервер. Расписание отображается из настроек сайта.']],
   map: [['Откуда данные', 'Адреса и их состояние взяты из последнего полного среза. Зелёная карточка означает, что в МХ есть товар. Серые карточки — пустые адреса.'], ['Адаптивные полки', 'Когда проверены все три МХ на полке, одна занятая карточка растягивается на всю ширину, две делят ширину пополам. Поиск по адресу показывает реальные позиции. Нажатие открывает товары конкретного МХ.'], ['Ограничение', 'Ширина карточки описывает визуальную группировку, а не габариты товара или фактическую занятость соседней ячейки.']],
-  received: [['Формула', 'По каждому БК суммируем штуки по всему складу в первом и последнем полном обходе за сегодня. Складываем только положительные разницы. Если было 2, а стало 12, прирост равен 10 шт.'], ['Как читать', 'Перекладка между ячейками не меняет общий остаток. Приёмка и списание или отгрузка одного БК между обходами могут частично компенсировать друг друга. Показатель появится после двух сопоставимых полных обходов.']],
+  received: [['Формула', 'Общий остаток последнего полного обхода сегодня минус общий остаток последнего полного обхода вчера. Знак сохраняется.'], ['Как читать', 'Это чистое изменение по двум срезам, включая приёмку, отгрузки и корректировки. Если охват МХ изменился, рядом будет отметка. При отсутствии одного из срезов выводится прочерк.']],
   changes: [['Что сравниваем', 'Первый и последний полные обходы, начатые в выбранный календарный день по МСК. Сравнение доступно при одинаковом списке МХ.'], ['Формула', 'Разница по МХ, БК и НМ = «Стало» − «Было». Перекладка может дать две строки с противоположными знаками.'], ['Как использовать', 'Выбери дату, отфильтруй прирост или снижение, найди нужный товар или магазин и при необходимости выгрузи текущую выборку в CSV.']],
   runs: [['Что показывает', 'Последние запуски с датой МСК, источником, статусом, количеством записанных МХ, числом ошибок и длительностью. Длительность вычисляется от старта до завершения и округляется до минут.'], ['Как читать результат', 'Первая цифра — сколько адресов записано в результат запуска, вторая — сколько запланировано. Ошибочные адреса тоже входят в первую цифру. Для успешного полного обхода проверяй статус, совпадение количества и ноль ошибок.']]
 };
