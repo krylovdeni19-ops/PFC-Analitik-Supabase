@@ -4,7 +4,7 @@ let products = [];
 let sellers = {};
 let warehouseCells = [];
 let occupied = new Set();
-const pallet = mx => mx.startsWith('01.01.');
+const pallet = mx => /^01\.0[12]\./.test(mx);
 const pad = n => String(n).padStart(2,'0');
 function addRow(body,values) {
   const row = body.insertRow();
@@ -248,6 +248,9 @@ function accessFor(session, rejected) {
 }
 
 async function request(path,body,session=token) {
+  if (session?.site === 'oskol' && path.startsWith('/rest/v1/rpc/') && path !== '/rest/v1/rpc/pfc_account_site') {
+    path = path.replace('/rest/v1/rpc/', '/rest/v1/rpc/oskol_');
+  }
   if (!session) return post(path,body);
   const access = await accessFor(session);
   try {
@@ -295,11 +298,13 @@ const storagePercent = new Intl.NumberFormat('ru-RU', {style:'percent', maximumF
 function renderStorageCapacity(totalUnits) {
   const scale = $('storage-scale');
   const valid = Number.isFinite(totalUnits) && totalUnits >= 0;
+  const capacity = token?.site === 'oskol' ? null : storageCapacity;
+  $('storage-limit').textContent = capacity ? number.format(capacity) + ' ШК' : '—';
   $('storage-used').textContent = valid ? number.format(totalUnits) + ' ШК' : '—';
-  $('storage-percent').textContent = valid ? storagePercent.format(totalUnits / storageCapacity) : '—';
-  scale.hidden = !valid;
-  if (!valid) return;
-  const ratio = totalUnits / storageCapacity;
+  $('storage-percent').textContent = valid && capacity ? storagePercent.format(totalUnits / capacity) : '—';
+  scale.hidden = !valid || !capacity;
+  if (!valid || !capacity) return;
+  const ratio = totalUnits / capacity;
   scale.style.setProperty('--position', Math.min(100, 100 * ratio / 1.2) + '%');
   scale.setAttribute('aria-label', 'Заполнено ' + storagePercent.format(ratio) + ' от вместимости');
 }
@@ -946,10 +951,21 @@ async function progress() {
 
 async function connect(session) {
   token = session;
+  let site;
+  try {
+    site = await rpc('pfc_account_site',session);
+    if (!['ivanovo','oskol'].includes(site)) throw Error('Аккаунту не назначен склад.');
+  } catch (error) {
+    if (token === session) signOut(error.message);
+    return;
+  }
+  if (token !== session) return;
+  session.site = site;
+  $('schedule').textContent = (site === 'oskol' ? '07:00 и 23:00' : SCAN_SCHEDULE_MSK) + ' МСК';
   $('workspace').hidden = false;
   $('top-actions').hidden = false;
   $('login').hidden = true;
-  $('meta').textContent = 'Склад · Supabase';
+  $('meta').textContent = site === 'oskol' ? 'ПФЦ Старый Оскол' : 'ПФЦ Иваново';
   note('');
   await refresh();
   if (token !== session) return;
@@ -1265,8 +1281,8 @@ const dashboardMethods = {
     ['Зачем нужен показатель', 'По нему видно, где остаются свободные адреса. Одна единица товара и полная ячейка одинаково занимают одно МХ. Объём товара этот показатель не измеряет.']
   ],
   capacity: [
-    ['Что показывает', 'Заполнение склада по количеству товарных единиц. Числитель — сумма штук по всем товарным строкам последнего полного обхода. Вместимость настроена на 195 000 ШК.'],
-    ['Формула', 'Количество единиц ÷ 195 000 × 100%. Например, 12 210 ÷ 195 000 = 6,3%. Повторяющийся штрихкод учитывается по количеству единиц во всех его МХ.'],
+    ['Что показывает', 'Заполнение склада по количеству товарных единиц. Числитель — сумма штук по всем товарным строкам последнего полного обхода. Вместимость задаётся для каждого склада отдельно.'],
+    ['Формула', 'Количество единиц ÷ вместимость склада × 100%. Если вместимость ещё не задана, отображается только количество единиц. Повторяющийся штрихкод учитывается по количеству единиц во всех его МХ.'],
     ['Как читать шкалу', 'Зелёный участок — до 70% (136 500 ШК), жёлтый — от 70% до 100%, красный — от полной вместимости. При высоком заполнении маркер может упереться в край шкалы, а число над ней продолжит показывать фактический процент.'],
     ['Зачем нужен показатель', 'Помогает оценить запас вместимости по штукам. Значение обновляется с полным обходом и может отличаться от текущего баланса WB из-за времени среза.']
   ],
