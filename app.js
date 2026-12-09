@@ -601,8 +601,10 @@ function paintDailyChart(container, series, unit, availableWidth) {
     const last = points.at(-1).index;
     const trendY = index => y(Math.min(max, Math.max(0, meanY + slope * (index - meanX))));
     node('line', {x1: x(first), y1: trendY(first), x2: x(last), y2: trendY(last), class: 'chart-trend'});
-    node('line', {x1: left, y1: height - 10, x2: left + 22, y2: height - 10, class: 'chart-trend'});
-    node('text', {x: left + 28, y: height - 7}, 'Линейный тренд');
+    if (container.id !== 'shipment-chart') {
+      node('line', {x1: left, y1: height - 10, x2: left + 22, y2: height - 10, class: 'chart-trend'});
+      node('text', {x: left + 28, y: height - 7}, 'Линейный тренд');
+    }
   }
   if (container.id === 'shipment-chart' && points.length) {
     const average = points.reduce((sum, point) => sum + point.quantity, 0) / points.length;
@@ -648,6 +650,7 @@ function renderShipments() {
   const today = shipmentRows?.find(row => row.day === todayMsk());
   $('shipment-today').textContent = 'Сегодня · ' + (today ? number.format(today.quantity)+' шт.' : 'нет данных');
   $('shipment-average').hidden = true;
+  $('shipment-trend-label').hidden = true;
   if (!shipmentRows?.length) {
     $('shipment-summary').textContent = shipmentRows ? 'За период данных нет' : 'История отгрузок недоступна';
     return;
@@ -663,6 +666,7 @@ function renderShipments() {
   const known = series.filter(row => row.quantity !== undefined);
   const total = known.reduce((sum, row) => sum + row.quantity, 0);
   $('shipment-average').hidden = !known.length;
+  $('shipment-trend-label').hidden = known.length < 2;
   if (known.length) $('shipment-average').textContent = 'Линия среднего · ' + shipmentAverage.format(total / known.length) + ' шт./день';
   $('shipment-summary').textContent = known.length
     ? 'Всего ' + number.format(total) + ' шт. · Среднее ' + shipmentAverage.format(total / known.length) + ' шт./день · Данных за ' + known.length + ' из ' + days + ' дн.'

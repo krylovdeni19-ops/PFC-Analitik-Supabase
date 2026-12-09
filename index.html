@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=daily-changes-1">
+<link rel="stylesheet" href="./style.css?v=shipment-layout-2">
 
 </head>
 <body><div class="layout">
@@ -60,11 +60,14 @@
 <p class="shipment-today" id="shipment-today"></p>
 <p id="shipment-summary" class="shipment-summary" aria-live="polite"></p>
 <div id="shipment-legend" class="shipment-legend" hidden><span>Выбранный <strong id="shipment-current-range"></strong></span><span>Предыдущий <strong id="shipment-previous-range"></strong></span></div>
-<p class="muted shipment-average" id="shipment-average" hidden></p>
+<div class="shipment-lines muted">
+<span class="shipment-average" id="shipment-average" hidden></span>
+<span class="shipment-trend-label" id="shipment-trend-label" hidden>Линейный тренд</span>
+</div>
 <div id="shipment-chart" class="daily-chart"></div>
 <details id="shipment-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Штук</th><th>Пред. дата</th><th>Штук</th></tr></thead><tbody id="shipment-body"></tbody></table></div></details>
 </section>
-<div class="overview-side">
+<div class="overview-side overview-capacity-stack">
 <section class="panel overview-load"><div class="section-title"><h2 data-help="load">Загрузка склада</h2><a href="#map">Карта МХ →</a></div>
 <div class="occupancy-ring" id="overview-ring"><div><strong id="overview-percent">—</strong><span>занято МХ</span></div></div>
 <dl class="zone-metrics" id="overview-zones"></dl>
@@ -93,7 +96,7 @@
 <div class="section-title"><h2 id="method-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
 <div id="method-body"></div>
 </dialog>
-<script src="./config.js"></script><script src="./app.js?v=daily-changes-1"></script>
+<script src="./config.js"></script><script src="./app.js?v=shipment-layout-2"></script>
 </body></html>
 
 
