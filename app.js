@@ -163,8 +163,7 @@ let stockTimer;
 let progressPromise;
 let refreshing;
 let requesting = false;
-let lastJob;
-let latestRun;
+let lastCompletion;
 
 function readStoredSession() {
   try {
@@ -248,7 +247,7 @@ function accessFor(session, rejected) {
 }
 
 async function request(path,body,session=token) {
-  if (session?.site === 'oskol' && path.startsWith('/rest/v1/rpc/') && !['/rest/v1/rpc/pfc_account_site','/rest/v1/rpc/pfc_location_registry'].includes(path)) {
+  if (session?.site === 'oskol' && path.startsWith('/rest/v1/rpc/') && !['/rest/v1/rpc/pfc_account_site','/rest/v1/rpc/pfc_location_registry','/rest/v1/rpc/pfc_scan_activity'].includes(path)) {
     path = path.replace('/rest/v1/rpc/', '/rest/v1/rpc/oskol_');
   }
   if (!session) return post(path,body);
@@ -446,7 +445,6 @@ function renderOverview(cells, totalUnits) {
 
 function showStock(data) {
   if (!Array.isArray(data.cells) || !data.cells.length) throw Error('Полного среза склада пока нет.');
-  latestRun = data.status;
   const order = new Intl.Collator('ru',{numeric:true});
   warehouseCells = [...data.cells].sort((a,b)=>order.compare(a.mx,b.mx));
   occupied = new Set(warehouseCells.filter(cell=>cell.items.length).map(cell=>cell.mx));
@@ -933,29 +931,31 @@ async function refresh(reportError=true) {
   return refreshing;
 }
 
-async function progress() {
+async function progress(initial = false) {
   if (!token || progressPromise || requesting) return progressPromise;
   const session = token;
   progressPromise = (async ()=>{
     try {
-      const job = await rpc('pfc_scan_progress',session);
+      const {current:run,finished} = await rpc('pfc_scan_activity',session);
       if (token !== session) return;
-      const active = job?.state==='queued' || job?.state==='running';
-      const run = active || job?.state==='failed' ? job : latestRun || job;
       const state = run?.state;
-      $('start').disabled = active || requesting || state === 'running';
+      $('start').disabled = requesting || state === 'queued' || state === 'running';
       $('scan-state').textContent = statuses[state] || 'Обходов пока нет';
       $('scan-state').closest('.scan').toggleAttribute('data-running',state==='running');
-      $('scan-stats').textContent = run && state!=='queued' ? run.recorded+' из '+run.planned+' МХ · '+run.errors+' ошибок' : '';
-      $('progress').hidden = state !== 'running';
-      if (state==='running') {
+      const hasScope = run?.planned > 0;
+      $('scan-stats').textContent = hasScope ? run.recorded+' из '+run.planned+' МХ · '+run.errors+' ошибок' : '';
+      $('progress').hidden = state !== 'running' || !hasScope;
+      if (state==='running' && hasScope) {
         $('progress').max=run.planned;
         $('progress').value=run.recorded;
       }
-      const finished = lastJob && job && (lastJob.id!==job.id || lastJob.state!==job.state) &&
-        ['complete','failed'].includes(job.state);
-      lastJob = job;
-      if (finished) await refresh();
+      const completion = finished ? [finished.id,finished.status,finished.ended].join('|') : null;
+      const needsRefresh = completion && completion !== lastCompletion;
+      lastCompletion = completion;
+      if (needsRefresh && !initial) {
+        if (refreshing) await refreshing;
+        if (token === session) await refresh(false);
+      }
     } catch (error) {
       if (token !== session) return;
       $('start').disabled = true;
@@ -1029,9 +1029,9 @@ async function connect(session) {
   $('login').hidden = true;
   $('meta').textContent = site === 'oskol' ? 'ПФЦ Старый Оскол' : 'ПФЦ Иваново';
   note('');
-  await refresh();
+  await progress(true);
   if (token !== session) return;
-  await progress();
+  await refresh();
   if (token === session) {
     progressTimer = setInterval(() => { if (!document.hidden) progress(); },10000);
     stockTimer = setInterval(async () => {
@@ -1177,7 +1177,7 @@ function signOut(message='', forget=true) {
   $('seller-check-result').hidden = true;
   shipmentRows = null;
   renderShipments();
-  token=undefined; latestRun=undefined; lastJob=undefined; sellers={};
+  token=undefined; lastCompletion=undefined; sellers={};
   if (forget) {
     try { localStorage.removeItem(storageKey); } catch {}
   }
