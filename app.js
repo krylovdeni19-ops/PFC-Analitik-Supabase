@@ -247,7 +247,7 @@ function accessFor(session, rejected) {
 }
 
 async function request(path,body,session=token) {
-  if (session?.site === 'oskol' && path.startsWith('/rest/v1/rpc/') && !['/rest/v1/rpc/pfc_account_site','/rest/v1/rpc/pfc_location_registry','/rest/v1/rpc/pfc_scan_activity'].includes(path)) {
+  if (session?.site === 'oskol' && path.startsWith('/rest/v1/rpc/') && !['/rest/v1/rpc/pfc_account_site','/rest/v1/rpc/pfc_location_registry','/rest/v1/rpc/pfc_scan_activity','/rest/v1/rpc/pfc_upcoming_deliveries'].includes(path)) {
     path = path.replace('/rest/v1/rpc/', '/rest/v1/rpc/oskol_');
   }
   if (!session) return post(path,body);
@@ -899,10 +899,72 @@ async function refreshMovement() {
 }
 $('movement-period').onchange = refreshMovement;
 
+let deliveriesRequest = 0;
+async function loadUpcoming(session) {
+  const requestId = ++deliveriesRequest;
+  try {
+    const report = await rpc('pfc_upcoming_deliveries',session);
+    if (session !== token || requestId !== deliveriesRequest) return;
+    showUpcoming(report);
+  } catch {
+    if (session === token && requestId === deliveriesRequest) {
+      $('delivery-status').textContent = 'Не удалось обновить список поставок.';
+    }
+  }
+}
+
+function showUpcoming(report) {
+  const days = $('delivery-days');
+  const details = $('delivery-details');
+  const body = $('delivery-body');
+  days.replaceChildren();
+  body.replaceChildren();
+  const rows = (report?.deliveries || []).filter(row => row.day >= todayMsk());
+  days.hidden = details.hidden = rows.length === 0;
+  $('delivery-status').textContent = report
+    ? 'Поставок: ' + number.format(rows.length) + ' · WB ' + dateTime(report.collected_at) + ' МСК'
+    : 'Подтверждённого списка WB пока нет.';
+  const grouped = new Map();
+  for (const row of rows) {
+    if (!grouped.has(row.day)) grouped.set(row.day,[]);
+    grouped.get(row.day).push(row);
+  }
+  function showRows(list) {
+    body.replaceChildren();
+    for (const row of list) {
+      addRow(body,[shortDay(row.day),row.id,row.packing,number.format(row.quantity),row.plate || '—']);
+    }
+  }
+  showRows(rows);
+  for (const [day,list] of grouped) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button';
+    const boxes = list.filter(row => /^короб/iu.test(row.packing)).reduce((count,row)=>count+row.quantity,0);
+    button.textContent = shortDay(day) + ' · ' + number.format(list.length) + ' пост.' +
+      (boxes ? ' · ' + number.format(boxes) + ' короб.' : '');
+    button.onclick = () => {
+      showRows(list);
+      details.querySelector('summary').textContent = 'Поставки на ' + shortDay(day);
+      details.open = true;
+    };
+    days.append(button);
+  }
+  const summary = details.querySelector('summary');
+  summary.textContent = 'Все поставки';
+  details.ontoggle = () => {
+    if (!details.open) {
+      showRows(rows);
+      summary.textContent = 'Все поставки';
+    }
+  };
+}
+
 async function refresh(reportError=true) {
   if (refreshing) return refreshing;
   const session = token;
   $('refresh').disabled = true;
+  void loadUpcoming(session);
   refreshing = Promise.allSettled([rpc('read_pfc_stock',session),rpc('pfc_analitik_history',session),rpc('pfc_sellers',session),rpc('pfc_shipment_history',session),rpc('pfc_store_consumption',session)])
     .then(async ([stock,history,directory,shipments,consumption])=>{
       if (token !== session) return;
@@ -1139,6 +1201,8 @@ $('seller-link-form').onsubmit = async event => {
 };
 
 function signOut(message='', forget=true) {
+  deliveriesRequest++;
+  showUpcoming(null);
   movementSequence++;
   movementRows = [];
   movementSelected = undefined;

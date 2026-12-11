@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
-<link rel="stylesheet" href="./style.css?v=warehouse-registry-1">
+<link rel="stylesheet" href="./style.css?v=upcoming-deliveries-1">
 
 </head>
 <body><div class="layout">
@@ -111,6 +111,15 @@
 <details id="movement-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Принято от продавцов, шт.</th><th>Изменение остатка, шт.</th><th>Остаток, шт.</th><th>Занято, МХ</th><th>Вчерашний обход</th><th>Обход за дату</th><th>Охват МХ</th></tr></thead><tbody id="movement-body"></tbody></table></div></details>
 </section>
 <div class="overview-side store-rankings">
+<section class="panel overview-ranking">
+<div class="section-title"><h2>Ближайшие поставки</h2></div>
+<p class="muted" id="delivery-status" role="status">Данные пока не загружены</p>
+<div id="delivery-days" class="delivery-days" hidden></div>
+<details id="delivery-details" hidden><summary>Все поставки</summary>
+<div class="table"><table><thead><tr><th>Дата, МСК</th><th>Номер</th><th>Упаковка</th><th>Кол-во</th><th>Машина</th></tr></thead>
+<tbody id="delivery-body"></tbody></table></div></details>
+</section>
+
 <section class="panel overview-ranking"><div class="section-title"><h2 data-help="stockRank">Магазины по остаткам</h2><button class="button" type="button" id="stock-ranking-open" disabled>Все магазины</button></div><ol class="ranking-list" id="overview-ranking"></ol><p class="muted" id="overview-unlinked"></p></section>
 <section class="panel overview-ranking"><div class="section-title"><h2 data-help="consumption">Магазины по расходу</h2><button class="button" type="button" id="consumption-ranking-open" disabled>Все магазины</button></div><p class="muted ranking-period" id="consumption-period"></p><ol class="ranking-list" id="consumption-ranking"></ol><p class="muted ranking-note" id="consumption-note"></p></section>
 </div>
@@ -136,7 +145,7 @@
 <div class="section-title"><h2 id="method-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
 <div id="method-body"></div>
 </dialog>
-<script src="./config.js"></script><script src="./app.js?v=oskol-schedule-1"></script>
+<script src="./config.js"></script><script src="./app.js?v=upcoming-deliveries-1"></script>
 </body></html>
 
 

@@ -229,3 +229,6 @@ dialog{background:var(--paper);color:var(--text);border-color:#556172}
 .registry-settings label{display:grid;gap:5px}
 .registry-settings textarea{padding:8px;color:var(--text);background:var(--paper);border:1px solid var(--line);border-radius:8px}
 #registry-list{max-height:14rem;overflow:auto;columns:3}
+.delivery-days{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.delivery-days[hidden]{display:none}
+#delivery-details summary{cursor:pointer;margin-block:8px}
