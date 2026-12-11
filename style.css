@@ -221,3 +221,5 @@ dialog{background:var(--paper);color:var(--text);border-color:#556172}
 #expense-dialog .section-title h2{overflow-wrap:anywhere;min-width:0}
 .expense-link{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-underline-offset:.2em;cursor:pointer;overflow-wrap:anywhere}
 .expense-link:hover,.expense-link:focus-visible{color:#57dfbe}
+
+#movement-chart .movement-bar-label{fill:#8ff0d8;font-weight:650;paint-order:stroke;stroke:var(--paper);stroke-width:3px;stroke-linejoin:round}

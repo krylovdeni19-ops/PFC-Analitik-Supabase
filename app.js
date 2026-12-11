@@ -756,7 +756,7 @@ function paintMovement() {
   const width = Math.floor(movementChart.clientWidth);
   movementChart.replaceChildren();
   if (width < 200 || !movementRows.some(row => row.stock != null || row.received != null)) return;
-  const height = width < 550 ? 235 : 310;
+  const height = width < 550 ? 265 : 355;
   const left = width < 550 ? 51 : 66;
   const right = width - 49, top = 29, bottom = height - 33;
   const slot = (right-left)/movementRows.length;
@@ -764,7 +764,8 @@ function paintMovement() {
   const maxAxis = values => {
     const raw = Math.max(1,...values)/4;
     const power = 10 ** Math.floor(Math.log10(Math.max(1,raw)));
-    return ([1,2,5,10].find(n => n*power >= raw) || 10)*power*4;
+    const steps = [1, 2, 2.5, 3, 4, 5, 6, 7.5, 10];
+    return steps.map(n => Math.ceil(n * power)).find(step => step >= raw) * 4;
   };
   const maxUnits = maxAxis(movementRows.flatMap(row => [row.stock ?? 0,Math.abs(row.received ?? 0)]));
   const step = maxUnits / 4;
@@ -794,12 +795,17 @@ function paintMovement() {
   }
   mark('text',{x:left,y:15},'Штук');
   mark('text',{x:right,y:15,'text-anchor':'end',class:'movement-mx-label'},'МХ');
-  const barWidth = Math.min(42,slot*.62);
+  const barWidth = Math.min(52,slot*.72);
   movementRows.forEach((row,i) => {
     if (row.received != null) {
       const barY = yUnits(row.received), zero = yUnits(0);
       mark('rect',{x:x(i)-barWidth/2,y:Math.min(barY,zero),width:barWidth,height:Math.abs(zero-barY),
         rx:2,class:row.received<0 ? 'movement-bar movement-negative' : 'movement-bar'});
+      const label = number.format(row.received);
+      if (slot >= label.length*8+10) {
+        mark('text',{x:x(i),y:Math.max(top+12,Math.min(barY,zero)-7),
+          'text-anchor':'middle',class:'movement-bar-label'},label);
+      }
     }
     const labelStep = Math.max(1,Math.ceil(38/slot));
     if (i===movementRows.length-1 || (i%labelStep===0 && movementRows.length-1-i>=labelStep)) {
