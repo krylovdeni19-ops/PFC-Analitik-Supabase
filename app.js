@@ -1023,7 +1023,7 @@ async function connect(session) {
   if (token !== session) return;
   session.site = site;
   void loadRegistry(session);
-  $('schedule').textContent = (site === 'oskol' ? '07:00 и 23:00' : SCAN_SCHEDULE_MSK) + ' МСК';
+  $('schedule').textContent = (site === 'oskol' ? '08:30 и 20:30' : SCAN_SCHEDULE_MSK) + ' МСК';
   $('workspace').hidden = false;
   $('top-actions').hidden = false;
   $('login').hidden = true;
