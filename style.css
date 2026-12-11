@@ -223,3 +223,9 @@ dialog{background:var(--paper);color:var(--text);border-color:#556172}
 .expense-link:hover,.expense-link:focus-visible{color:#57dfbe}
 
 #movement-chart .movement-bar-label{fill:#8ff0d8;font-weight:650;paint-order:stroke;stroke:var(--paper);stroke-width:3px;stroke-linejoin:round}
+.registry-settings{margin-bottom:14px}
+.registry-settings summary{cursor:pointer}
+.registry-settings form{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.registry-settings label{display:grid;gap:5px}
+.registry-settings textarea{padding:8px;color:var(--text);background:var(--paper);border:1px solid var(--line);border-radius:8px}
+#registry-list{max-height:14rem;overflow:auto;columns:3}

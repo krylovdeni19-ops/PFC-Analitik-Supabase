@@ -248,7 +248,7 @@ function accessFor(session, rejected) {
 }
 
 async function request(path,body,session=token) {
-  if (session?.site === 'oskol' && path.startsWith('/rest/v1/rpc/') && path !== '/rest/v1/rpc/pfc_account_site') {
+  if (session?.site === 'oskol' && path.startsWith('/rest/v1/rpc/') && !['/rest/v1/rpc/pfc_account_site','/rest/v1/rpc/pfc_location_registry'].includes(path)) {
     path = path.replace('/rest/v1/rpc/', '/rest/v1/rpc/oskol_');
   }
   if (!session) return post(path,body);
@@ -298,7 +298,7 @@ const storagePercent = new Intl.NumberFormat('ru-RU', {style:'percent', maximumF
 function renderStorageCapacity(totalUnits) {
   const scale = $('storage-scale');
   const valid = Number.isFinite(totalUnits) && totalUnits >= 0;
-  const capacity = token?.site === 'oskol' ? null : storageCapacity;
+  const capacity = token?.site === 'oskol' ? 500000 : storageCapacity;
   $('storage-limit').textContent = capacity ? number.format(capacity) + ' ШК' : '—';
   $('storage-used').textContent = valid ? number.format(totalUnits) + ' ШК' : '—';
   $('storage-percent').textContent = valid && capacity ? storagePercent.format(totalUnits / capacity) : '—';
@@ -688,7 +688,9 @@ function renderShipments() {
   $('shipment-average').hidden = true;
   $('shipment-trend-label').hidden = true;
   if (!shipmentRows?.length) {
-    $('shipment-summary').textContent = shipmentRows ? 'За период данных нет' : 'История отгрузок недоступна';
+    $('shipment-summary').textContent = token?.site === 'oskol'
+      ? 'Нет подтверждённых данных об отгрузках. Оценка по остаткам доступна в «Магазины по расходу».'
+      : shipmentRows ? 'За период данных нет' : 'История отгрузок недоступна';
     return;
   }
   const days = Number($('shipment-period').value);
@@ -728,7 +730,7 @@ const movementValue = (value, units = '') =>
   value == null ? 'Нет данных' : number.format(value) + (units ? ' ' + units : '');
 
 const signedMovement = value => value == null ? 'Нет данных' : (value > 0 ? '+' : '') + number.format(value) + ' шт.';
-const changedCoverage = row => row?.previous_planned != null && row?.planned != null && row.previous_planned !== row.planned;
+const changedCoverage = row => row?.coverage_changed || row?.previous_planned != null && row?.planned != null && row.previous_planned !== row.planned;
 const movementCoverage = row => changedCoverage(row)
   ? 'Охват МХ изменился: ' + number.format(row.previous_planned) + ' → ' + number.format(row.planned)
   : '';
@@ -740,7 +742,15 @@ function selectMovementDay(row) {
   $('movement-received').textContent = movementValue(row.received,'шт.');
   $('movement-stock').textContent = movementValue(row.stock,'шт.');
   $('movement-occupied').textContent = movementValue(row.occupied,'МХ');
-  $('movement-estimate').textContent = row.stock_change == null
+  const flow = $('movement-estimated-flow');
+  flow.hidden = token?.site !== 'oskol';
+  flow.textContent = flow.hidden ? '' : row.estimated_in == null
+    ? 'Для оценки движения нужны полные обходы с одинаковым набором МХ за два соседних дня.'
+    : 'Оценка по БК: прирост ' + movementValue(row.estimated_in,'шт.') +
+      ' · снижение ' + movementValue(row.estimated_out,'шт.');
+  $('movement-estimate').textContent = row.coverage_changed
+    ? 'Набор МХ изменился. Остатки этих обходов не сравниваются.'
+    : row.stock_change == null
     ? 'Для разницы нужны полные срезы за выбранную дату и предыдущий календарный день.'
     : number.format(row.stock) + ' − ' + number.format(row.previous_stock) + ' = ' + signedMovement(row.stock_change) +
       (changedCoverage(row) ? ' · ' + movementCoverage(row) : '');
@@ -955,6 +965,51 @@ async function progress() {
   return progressPromise;
 }
 
+const registryForm = $('registry-form');
+let registryBusy = false;
+function showRegistry(addresses) {
+  $('registry-count').textContent = 'Активных МХ: ' + number.format(addresses.length);
+  $('registry-list').textContent = addresses.join('\n');
+}
+async function loadRegistry(session) {
+  try {
+    const addresses = await request('/rest/v1/rpc/pfc_location_registry',{},session);
+    if (token === session) showRegistry(addresses);
+  } catch (error) {
+    if (token === session) $('registry-message').textContent = error.message;
+  }
+}
+registryForm.onsubmit = async event => {
+  event.preventDefault();
+  const session = token;
+  if (!session || registryBusy) return;
+  const parse = id => [...new Set($(id).value.trim().split(/[\s,;]+/).filter(Boolean))];
+  const add_mx = parse('registry-add');
+  const remove_mx = parse('registry-remove');
+  const message = $('registry-message');
+  if ((!add_mx.length && !remove_mx.length) ||
+      [...add_mx,...remove_mx].some(mx => !/^\d{2,3}\.\d{2}\.\d{2,3}$/.test(mx)) ||
+      add_mx.some(mx => remove_mx.includes(mx))) {
+    message.textContent = 'Укажи уникальные адреса в формате 02.01.03. Один адрес нельзя добавить и убрать одновременно.';
+    return;
+  }
+  registryBusy = true;
+  const button = registryForm.querySelector('button');
+  button.disabled = true;
+  try {
+    const addresses = await request('/rest/v1/rpc/pfc_location_registry',{add_mx,remove_mx},session);
+    if (token !== session) return;
+    showRegistry(addresses);
+    registryForm.reset();
+    message.textContent = 'Сохранено. Адреса будут учтены со следующего обхода.';
+  } catch (error) {
+    if (token === session) message.textContent = error.message;
+  } finally {
+    registryBusy = false;
+    button.disabled = false;
+  }
+};
+
 async function connect(session) {
   token = session;
   let site;
@@ -967,6 +1022,7 @@ async function connect(session) {
   }
   if (token !== session) return;
   session.site = site;
+  void loadRegistry(session);
   $('schedule').textContent = (site === 'oskol' ? '07:00 и 23:00' : SCAN_SCHEDULE_MSK) + ' МСК';
   $('workspace').hidden = false;
   $('top-actions').hidden = false;
@@ -1104,6 +1160,8 @@ function signOut(message='', forget=true) {
   $('expense-summary').textContent = '';
   $('expense-days').replaceChildren();
   $('expense-articles').replaceChildren();
+  registryForm.reset();
+  for (const id of ['registry-count','registry-list','registry-message']) $(id).textContent = '';
   $('ranking-dialog').close();
   $('ranking-body').replaceChildren();
   stockRanking = [];
@@ -1272,6 +1330,7 @@ const dashboardMethods = {
     ['Приёмка от продавцов', 'Столбцы показывают подтверждённое количество штук по транзакциям WB «Приемка Товара от Продавца» за закрытую дату МСК. Сборка, стикеровка, раскладка и подготовка к отгрузке сюда не входят.'],
     ['Остаток и занятые МХ', 'Линии показывают общий остаток и занятые адреса по последнему полному обходу, начатому в эту дату. Левая шкала в штуках, правая — в МХ.'],
     ['Изменение остатка', 'В деталях даты показан остаток по последнему полному обходу за дату минус остаток по последнему полному обходу предыдущего календарного дня. При изменении охвата МХ рядом появляется отметка.'],
+    ['Оценка по БК', 'Для Старого Оскола сравниваем остаток каждого БК по всему складу между полными срезами соседних дней с одинаковым набором МХ. Приросты и снижения суммируются отдельно. Перемещения внутри склада взаимно погашаются. Списание, корректировки и приход с расходом между обходами могут менять оценку.'],
     ['Пропуски', 'Столбец остаётся пустым, пока транзакции дня не подтверждены. Явный ноль в деталях означает, что подтверждённая сводка не содержит приёмки этого ПФЦ.']
   ],
   shipments: [

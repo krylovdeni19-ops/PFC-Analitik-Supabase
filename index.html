@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
-<link rel="stylesheet" href="./style.css?v=movement-scale-1">
+<link rel="stylesheet" href="./style.css?v=warehouse-registry-1">
 
 </head>
 <body><div class="layout">
@@ -50,6 +50,18 @@
 </div></div>
 </section>
 <section id="map" data-page hidden aria-label="Карта МХ"><div class="panel"><div class="section-title"><h2 data-help="map">Адреса хранения</h2></div>
+<details class="registry-settings">
+<summary>Управление МХ</summary>
+<p class="muted">Изменения вступят в силу со следующего обхода. Удалённые адреса сохранятся в предыдущих срезах.</p>
+<p id="registry-count" class="muted"></p>
+<form id="registry-form">
+<label>Добавить адреса<textarea id="registry-add" rows="3" placeholder="Например, 101.01.01"></textarea></label>
+<label>Убрать адреса<textarea id="registry-remove" rows="3" placeholder="Например, 59.04.01"></textarea></label>
+<button class="button" type="submit">Сохранить изменения</button>
+</form>
+<p id="registry-message" role="status"></p>
+<details><summary>Посмотреть активные адреса</summary><pre id="registry-list"></pre></details>
+</details>
 <div class="filters"><label>Найти МХ<input type="search" id="cell-search" placeholder="Например, 04.01"></label><label>Зона<select id="map-zone"><option value="rack">Стеллажи</option><option value="pallet">Паллеты</option></select></label></div>
 <p class="muted legend"><i></i>Зелёные МХ заняты · серые свободны</p><div id="map-grid"></div></div></section>
 <section id="changes" data-page hidden aria-label="Изменения"><div class="panel"><div class="section-title"><h2 data-help="changes">Изменения между обходами</h2><span class="muted" id="comparison" role="status"></span></div>
@@ -94,7 +106,7 @@
 <div id="movement-chart"></div>
 <div class="movement-readout" id="movement-readout" hidden>
 <strong id="movement-date"></strong><dl><div><dt>Принято от продавцов</dt><dd id="movement-received"></dd></div><div><dt>Остаток</dt><dd id="movement-stock"></dd></div><div><dt>Занято</dt><dd id="movement-occupied"></dd></div></dl>
-<p class="muted" id="movement-estimate"></p><p class="muted" id="movement-scan-time"></p></div>
+<p class="muted" id="movement-estimate"></p><p class="muted" id="movement-estimated-flow" hidden></p><p class="muted" id="movement-scan-time"></p></div>
 <details id="movement-details" hidden><summary>Данные по дням</summary><div class="table"><table><thead><tr><th>Дата, МСК</th><th>Принято от продавцов, шт.</th><th>Изменение остатка, шт.</th><th>Остаток, шт.</th><th>Занято, МХ</th><th>Вчерашний обход</th><th>Обход за дату</th><th>Охват МХ</th></tr></thead><tbody id="movement-body"></tbody></table></div></details>
 </section>
 <div class="overview-side store-rankings">
@@ -123,7 +135,7 @@
 <div class="section-title"><h2 id="method-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
 <div id="method-body"></div>
 </dialog>
-<script src="./config.js"></script><script src="./app.js?v=movement-scale-1"></script>
+<script src="./config.js"></script><script src="./app.js?v=warehouse-registry-1"></script>
 </body></html>
 
 
