@@ -84,8 +84,6 @@ main:has(#dashboard:not([hidden])){max-width:none}
 #seller-check-result dd{margin:2px 0 0;overflow-wrap:anywhere}
 
 .rack-shelf + .rack-shelf{margin-top:4px}
-.rack-shelf[data-expanded="1"]{grid-template-columns:minmax(0,1fr)}
-.rack-shelf[data-expanded="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 
 :root{color-scheme:dark;--bg:#181b20;--paper:#22262d;--line:#353c46;--text:#f1f5f8;--dim:#a9b5c3;--green:#57dfbe;--soft:#24463f;--sidebar:#20242a;--nav:#bcc8d5}
