@@ -16,6 +16,10 @@ function showCell(mx) {
   const body = $('detail-body');
   body.replaceChildren();
   const items = products.filter(row => row[0] === mx);
+  const barcodes = new Set(items.map(item => String(item[2] ?? '').trim()).filter(Boolean));
+  const units = items.reduce((total,item) => total + item[4],0);
+  $('detail-barcode-count').textContent = number.format(barcodes.size);
+  $('detail-unit-count').textContent = number.format(units) + ' шт.';
   for (const item of items) addRow(body,item.slice(1));
   if (!items.length) addRow(body,['Ячейка свободна']).cells[0].colSpan=4;
   $('detail').showModal();

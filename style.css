@@ -232,3 +232,7 @@ dialog{background:var(--paper);color:var(--text);border-color:#556172}
 .delivery-days{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .delivery-days[hidden]{display:none}
 #delivery-details summary{cursor:pointer;margin-block:8px}
+.cell-detail-heading{min-width:0}
+.cell-detail-heading h2{margin-bottom:5px}
+.cell-detail-stats{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:.86rem}
+.cell-detail-stats strong{margin-inline-start:4px;color:var(--text);font-variant-numeric:tabular-nums}
