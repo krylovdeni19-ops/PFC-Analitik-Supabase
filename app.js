@@ -1155,16 +1155,19 @@ $('seller-check-form').onsubmit = async event => {
       if (job.state === 'complete') {
         for (const [label, value] of Object.entries({
           'Магазин':job.result.name, 'ID продавца':job.result.id, 'Юр. наименование':job.result.legalName,
-          'ИНН':job.result.inn, 'ОГРН / ОГРНИП':job.result.ogrn, 'Email':job.result.email
+          'Адрес':job.result.address, 'ИНН':job.result.inn, 'КПП':job.result.kpp,
+          'ОГРН / ОГРНИП':job.result.ogrn, 'Номер регистрации':job.result.registrationNumber,
+          'Email':job.result.email, 'Страница магазина':job.result.sellerUrl
         })) {
           const term = document.createElement('dt');
           const detail = document.createElement('dd');
           term.textContent = label;
-          detail.textContent = value || 'Не указано на WB';
+          detail.textContent = value || (job.result.legalPending ? 'Ожидает проверки' : 'Не указано на WB');
           output.append(term, detail);
         }
         output.hidden = false;
-        status.textContent = '';
+        status.textContent = job.result.legalPending ? 'Магазин найден. Реквизиты пока недоступны.' : '';
+        void refresh(false);
         return;
       }
       await new Promise(resolve => setTimeout(resolve, 3000));
