@@ -234,3 +234,10 @@ dialog{background:var(--paper);color:var(--text);border-color:#556172}
 .cell-detail-heading h2{margin-bottom:5px}
 .cell-detail-stats{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:.86rem}
 .cell-detail-stats strong{margin-inline-start:4px;color:var(--text);font-variant-numeric:tabular-nums}
+.rack-shelf-dense{container-type:inline-size;gap:3px}
+.rack-shelf-dense .cell{
+  display:grid;place-items:center;min-width:0;padding-inline:1px;
+  font-size:clamp(.65rem,6.1cqi,.8rem);line-height:1.15;
+  font-variant-numeric:tabular-nums;white-space:normal;text-align:center
+}
+.rack-shelf-dense .cell span{min-width:0;max-width:100%}

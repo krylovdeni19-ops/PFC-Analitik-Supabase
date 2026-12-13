@@ -111,10 +111,17 @@ function renderMap() {
       row.className = 'cells rack-shelf';
       row.setAttribute('role', 'group');
       row.setAttribute('aria-label', 'Полка ' + shelf + (expanded ? ', занято МХ: ' + busy.length + ' из ' + slotCount : ''));
-      row.style.gridTemplateColumns = 'repeat(' + (expanded ? busy.length : slotCount) + ', minmax(0, 1fr))';
+      const columns = expanded ? busy.length : slotCount;
+      row.style.gridTemplateColumns = 'repeat(' + columns + ', minmax(0, 1fr))';
+      if (columns === 5) row.classList.add('rack-shelf-dense');
       for (const {mx} of shown) {
         const slot = mx.split('.')[2];
         const button = cellButton(mx, shelf + '.' + slot);
+        if (columns === 5) {
+          const label = document.createElement('span');
+          label.append(shelf + '.', document.createElement('wbr'), slot);
+          button.replaceChildren(label);
+        }
         if (!expanded && /^0?[1-5]$/.test(slot)) button.style.gridColumnStart = String(Number(slot));
         row.append(button);
       }
