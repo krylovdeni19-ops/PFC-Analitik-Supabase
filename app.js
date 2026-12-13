@@ -933,9 +933,22 @@ function showUpcoming(report) {
   const body = $('delivery-body');
   days.replaceChildren();
   body.replaceChildren();
-  const rows = (report?.deliveries || []).filter(row => row.day >= todayMsk());
+  const today = todayMsk();
+  const rows = (report?.deliveries || []).filter(row => row.day >= today);
+  const history = report?.history || [];
+  const historyBody = $('delivery-history-body');
+  historyBody.replaceChildren();
+  $('delivery-history').hidden = history.length === 0;
+  for (const entry of history) {
+    addRow(historyBody, [
+      shortDay(entry.day),
+      number.format(entry.delivery_count),
+      entry.box_count == null ? '—' : number.format(entry.box_count),
+      entry.last_seen_at ? dateTime(entry.last_seen_at) : '—'
+    ]);
+  }
   days.hidden = details.hidden = rows.length === 0;
-  $('delivery-status').textContent = report
+  $('delivery-status').textContent = report?.collected_at
     ? 'Поставок: ' + number.format(rows.length) + ' · WB ' + dateTime(report.collected_at) + ' МСК'
     : 'Подтверждённого списка WB пока нет.';
   const grouped = new Map();
