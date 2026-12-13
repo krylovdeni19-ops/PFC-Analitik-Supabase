@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PFC Analitik</title>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
-<link rel="stylesheet" href="./style.css?v=wide-shelf-labels-1">
+<link rel="stylesheet" href="./style.css?v=delivery-history-1">
 
 </head>
 <body><div class="layout">
@@ -118,6 +118,10 @@
 <details id="delivery-details" hidden><summary>Все поставки</summary>
 <div class="table"><table><thead><tr><th>Дата, МСК</th><th>Номер</th><th>Упаковка</th><th>Кол-во</th><th>Машина</th></tr></thead>
 <tbody id="delivery-body"></tbody></table></div></details>
+<details id="delivery-history" hidden><summary>История поставок за 30 дней</summary>
+<p class="muted">Последний сохранённый план WB на каждую дату.</p>
+<div class="table"><table><thead><tr><th>Дата, МСК</th><th>Поставок</th><th>Коробов</th><th>Срез WB, МСК</th></tr></thead>
+<tbody id="delivery-history-body"></tbody></table></div></details>
 </section>
 
 <section class="panel overview-ranking"><div class="section-title"><h2 data-help="stockRank">Магазины по остаткам</h2><button class="button" type="button" id="stock-ranking-open" disabled>Все магазины</button></div><ol class="ranking-list" id="overview-ranking"></ol><p class="muted" id="overview-unlinked"></p></section>
@@ -149,7 +153,7 @@
 <div class="section-title"><h2 id="method-title"></h2><form method="dialog"><button class="button" autofocus>Закрыть</button></form></div>
 <div id="method-body"></div>
 </dialog>
-<script src="./config.js"></script><script src="./app.js?v=wide-shelf-labels-1"></script>
+<script src="./config.js"></script><script src="./app.js?v=delivery-history-1"></script>
 </body></html>
 
 
